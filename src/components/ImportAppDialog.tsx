@@ -37,6 +37,7 @@ const prettifyTitle = (raw: string): string =>
  * protota-import CLI uses); the manifest is shown before anything replaces
  * the document, with the preset gallery's confirmation/undo semantics.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const ImportAppDialog: React.FC<Props> = ({ isOpen, onClose }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

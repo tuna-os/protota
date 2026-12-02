@@ -17,6 +17,16 @@
           "message": "These run their argument through a shell. Use execFileSync or spawn with an argument array, so a file name or title is never read as shell text."
         }
       ]
-    }]
-  }
+    }],
+    "max-lines-per-function": ["error", { "max": 150, "skipBlankLines": true, "skipComments": true }],
+    "max-lines": ["warn", { "max": 800, "skipBlankLines": true, "skipComments": true }]
+  },
+  "overrides": [
+    {
+      "files": ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx", "tests/**"],
+      "rules": {
+        "max-lines-per-function": "off"
+      }
+    }
+  ]
 }

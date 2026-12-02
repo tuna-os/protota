@@ -168,6 +168,7 @@ const HeaderIconButton: React.FC<{
  * Undo/Redo. End slot: "Export" menu + Flows/Diagnostics toggles
  * (desktop-only) + Properties toggle + app-menu button, always last.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const Header: React.FC<HeaderProps> = ({
   leftOpen,
   onToggleLeft,

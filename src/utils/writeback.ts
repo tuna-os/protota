@@ -135,6 +135,7 @@ function tokenizeWithSpans(text: string): SpanToken[] {
  * carries its byte span in the original text. Menus and other non-widget
  * top-level blocks are skipped with balanced braces so spans stay honest.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export function parseBlueprintCst(text: string): BlueprintCst {
   const tokens = tokenizeWithSpans(text);
   let cursor = 0;
@@ -513,6 +514,7 @@ export interface WritebackPlan {
  * Plan the write-back of an edited document against a source bundle.
  * Pure: reads file contents from `files`, never touches the filesystem.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export function planWriteback({ files, entry, editedDocument }: WritebackPlanInput): WritebackPlan {
   const original = blueprintBundleToDocument(files, entry);
   const { edits, unsupported } = diffDocuments(original, editedDocument);

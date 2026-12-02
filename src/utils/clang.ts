@@ -389,6 +389,7 @@ function findFunctionBodies(code: string): CFunctionBody[] {
 /**
  * Extract construction facts for every GObject class defined in a C file.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export function extractCFacts(code: string): CClassFacts[] {
   const source = stripComments(code);
 

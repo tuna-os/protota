@@ -383,6 +383,7 @@ function visibleStackChild(stack: AdwNode, visibleChildName: unknown): AdwNode |
       (child as { name?: unknown }).name === visibleChildName)) ?? children[0];
 }
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const AdwaitaRenderer: React.FC<Props> = ({
   node, screenId, screenWidth, screenHeight,
   inheritedSlot, primaryHeaderBarId, parentFlow = 'column', parentNode,

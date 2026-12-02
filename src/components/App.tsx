@@ -62,6 +62,7 @@ const exportBlueprint = () => {
   URL.revokeObjectURL(url);
 };
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const App: React.FC = () => {
   const {
     doc,

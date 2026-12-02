@@ -42,6 +42,7 @@ interface DirectState {
  *    (src/utils/writeback.ts) in-page — report first, write only after an
  *    explicit confirm (the CLI's --write gate maps to that confirm).
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const ExportWritebackDialog: React.FC<Props> = ({ isOpen, onClose }) => {
   const { doc } = useMockupStore();
   const [checkoutPath, setCheckoutPath] = useState('~/src/my-app');

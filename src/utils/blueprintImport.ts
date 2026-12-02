@@ -191,6 +191,7 @@ export function blueprintTemplateReferences(code: string): string[] {
   return [...references];
 }
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export function parseBlueprintRoots(code: string, diagnostics: ImportDiagnostic[]): AdwNode[] {
   const tokens = tokenizeBlueprint(code);
   let cursor = 0;

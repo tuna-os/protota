@@ -87,6 +87,7 @@ const Separator = () => (
 );
 
 export const BottomBar: React.FC<BottomBarProps> = React.memo(
+  // oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
   ({
     zoom,
     onZoomIn,

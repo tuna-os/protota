@@ -47,6 +47,7 @@ function zoomAtPoint(
   };
 }
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const ViewportCanvas: React.FC = () => {
   const {
     doc, selectNode, showFlows,

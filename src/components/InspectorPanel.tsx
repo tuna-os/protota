@@ -72,6 +72,7 @@ const SpacingScaleField: React.FC<{
   );
 };
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const InspectorPanel: React.FC = () => {
   const { doc, selectedNodeId, selectedNodeIds, selectedScreenId, updateNodeProps, updateScreenProps, addEdge, removeEdge } = useMockupStore();
 

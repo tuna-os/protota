@@ -47,6 +47,7 @@ const cardKey = (d: Diagnostic, index: number) => `${d.ruleId}:${d.nodeId || 'do
  * grouped by screen, a Source group for Blueprint diagnostics, expandable
  * citations with quick-fix / go-to / ignore actions.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const DiagnosticsPanel: React.FC = () => {
   const {
     doc,

@@ -19,6 +19,7 @@ interface Props {
  * name to the clipboard, and — when the selected canvas node has an icon
  * property — applies it to that node, mirroring the inspector's IconPicker.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const IconLibrary: React.FC<Props> = ({ isOpen, onClose }) => {
   const { doc, selectedNodeId, selectedScreenId, updateNodeProps } = useMockupStore();
   const [search, setSearch] = useState('');

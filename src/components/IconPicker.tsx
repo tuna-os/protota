@@ -13,6 +13,7 @@ interface Props {
   onChange: (iconName: string) => void;
 }
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const IconPicker: React.FC<Props> = ({ value, onChange }) => {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');

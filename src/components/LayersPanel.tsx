@@ -53,6 +53,7 @@ interface Props {
   onRenameConsumed: () => void;
 }
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const LayersPanel: React.FC<Props> = ({ renameRequest, onRenameConsumed }) => {
   const {
     doc, selectedNodeId, selectedNodeIds, selectNode, toggleNodeSelection,

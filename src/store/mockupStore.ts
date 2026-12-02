@@ -221,6 +221,7 @@ interface MockupState {
   duplicateNodes: (nodeIds: string[]) => string[];
 }
 
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const useMockupStore = create<MockupState>((set, get) => {
   const saved = loadPersistedDocument();
   const startDoc: MockupDocument = saved || initialDocument;

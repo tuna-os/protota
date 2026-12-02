@@ -57,6 +57,7 @@ interface PreviewOverlayProps {
  * rendered subtree is keyed per navigation step, so custom-element internal
  * state (a toggled switch) dies with it.
  */
+// oxlint-disable-next-line max-lines-per-function -- baseline (#562): remove when this function is split
 export const PreviewOverlay: React.FC<PreviewOverlayProps> = ({
   mode, screenId, onScreenChange, onExit,
 }) => {

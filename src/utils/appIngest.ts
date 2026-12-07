@@ -265,7 +265,11 @@ export function filesFromTar(bytes: Uint8Array): AppFileMap {
     const prefix = cstr(offset + 345, 155);
     if (prefix) name = `${prefix}/${name}`;
     const dataStart = offset + 512;
-    if (size > bytes.length - dataStart) throw new Error(`Corrupt TAR entry bounds for ${name}.`);
+    // parseInt accepts a minus sign. A negative size would move the read
+    // position back and lower retainedBytes, so neither limit would hold.
+    if (size < 0 || size > bytes.length - dataStart) {
+      throw new Error(`Corrupt TAR entry bounds for ${name}.`);
+    }
     if (typeFlag === 'L') {
       // GNU long name: the *next* entry's real name.
       pendingLongName = cutAtNul(utf8.decode(bytes.subarray(dataStart, dataStart + size)));

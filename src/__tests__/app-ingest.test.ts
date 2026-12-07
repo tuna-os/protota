@@ -13,6 +13,7 @@ import {
   filesFromTarGz,
   filesFromArchive,
   MAX_ARCHIVE_INPUT_BYTES,
+  MAX_ARCHIVE_OUTPUT_BYTES,
   MAX_TEXT_FILE_BYTES,
   normalizeGitUrl,
   fetchGitArchive,
@@ -178,6 +179,24 @@ describe('filesFromTar / filesFromTarGz', () => {
     const tar = buildTar([{ name: 'repo/src/window.blp', data: BLP }]);
     const files = await filesFromTarGz(new Uint8Array(gzipSync(tar)).buffer as ArrayBuffer);
     expect(files['src/window.blp']).toBe(BLP);
+  });
+
+  it('refuses a negative entry size, which would read the same bytes again past the output limit', () => {
+    // File entry i starts at block i and holds everything up to back entry i.
+    // Back entry i declares a negative size that returns the reader to file
+    // entry i + 1, and takes the size of one file off the retained count.
+    const fileEntries = 64;
+    const fileSize = MAX_TEXT_FILE_BYTES - 512;
+    const backEntriesStart = fileSize + 512;
+    const tar = new Uint8Array(backEntriesStart + fileEntries * 512);
+    for (let index = 0; index < fileEntries; index++) {
+      tar.set(tarHeader(`repo/src/window-${index}.blp`, fileSize), index * 512);
+      const back = tarHeader('repo/src/back.blp', 0);
+      back.set(encoder.encode(`-${backEntriesStart.toString(8)}\0`.padEnd(12, '\0')), 124);
+      tar.set(back, backEntriesStart + index * 512);
+    }
+    expect(fileEntries * fileSize).toBeGreaterThan(MAX_ARCHIVE_OUTPUT_BYTES);
+    expect(() => filesFromTar(tar)).toThrow(/Corrupt TAR entry bounds/);
   });
 });
 

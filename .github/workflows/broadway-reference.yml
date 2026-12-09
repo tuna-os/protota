@@ -118,7 +118,7 @@ jobs:
         run: npx playwright install chromium --with-deps
       - if: steps.select.outputs.enabled == 'true'
         name: Build native Broadway runner
-        run: docker build --build-arg APP_PACKAGE="$BROADWAY_APP_PACKAGE" --build-arg APP_COMMAND="$BROADWAY_APP_COMMAND" --tag protota-broadway-app containers/broadway
+        run: docker build --file containers/broadway/Dockerfile.fedora --build-arg APP_PACKAGE="$BROADWAY_APP_PACKAGE" --build-arg APP_COMMAND="$BROADWAY_APP_COMMAND" --tag protota-broadway-app containers/broadway
       - if: steps.select.outputs.enabled == 'true'
         name: Start native app
         # The /probe volume opts in to the read-only runtime probe (#58).

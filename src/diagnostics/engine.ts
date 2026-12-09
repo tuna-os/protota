@@ -10,6 +10,7 @@ import type { Diagnostic, DiagnosticTier } from './types';
 import { instanceKey } from './types';
 import type { HigRule, RuleContext } from './rules/types';
 import { ALL_HIG_RULES } from './rules';
+import { logEvent, startTimer } from '../observability/logger';
 import { mapImportDiagnostics } from './blueprintSource';
 
 const TIER_ORDER: Record<DiagnosticTier, number> = { error: 0, warning: 1, suggestion: 2 };
@@ -69,8 +70,15 @@ export function runHigRules(doc: MockupDocument, rules: HigRule[] = ALL_HIG_RULE
  * ordered error → warning → suggestion.
  */
 export function runDiagnostics(doc: MockupDocument): Diagnostic[] {
+  const timer = startTimer();
   const all = [...runHigRules(doc), ...mapImportDiagnostics(doc)];
-  return all.sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier]);
+  const sorted = all.sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier]);
+  logEvent('diagnostics.run', {
+    rule_count: ALL_HIG_RULES.length,
+    issue_count: sorted.length,
+    duration_ms: timer.elapsed(),
+  });
+  return sorted;
 }
 
 /** Diagnostics anchored to a specific screen + node. */

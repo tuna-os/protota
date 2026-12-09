@@ -23,6 +23,7 @@ import { IMPORT_FILE_INPUT_ID } from "./MenuData";
 import { setAdwaitaColorScheme } from "@gjsify/adwaita-core";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { downloadPng, renderScreenToPng } from "../utils/pngExport";
+import { logEvent, startTimer } from "../observability/logger";
 import { mockupToBlueprint } from "../utils/blueprintExport";
 import { settleRender } from "../utils/settle";
 import { findNodeById } from "../utils/treeHelpers";
@@ -54,7 +55,9 @@ const exportBlueprint = () => {
   // Round-trip fidelity check (BLP-E001, design flow D): export proceeds,
   // but anything the importer cannot faithfully read back gets a card.
   useDiagnosticsStore.getState().runExportCheck(doc);
+  const timer = startTimer();
   const xml = mockupToBlueprint(doc);
+  logEvent("export.action", { format: "blueprint", duration_ms: timer.elapsed() });
   // Blueprint is plain text, not XML.
   const blob = new Blob([xml], { type: "text/plain" });
   const url = URL.createObjectURL(blob);

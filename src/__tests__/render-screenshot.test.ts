@@ -24,6 +24,7 @@ vi.mock('html2canvas', () => ({ default: mocks.html2canvas }));
 
 const { protota } = await import('../runtime/agentHandle');
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 // The store persists mutations to localStorage — absent under node.
 const backing = new Map<string, string>();
@@ -61,8 +62,8 @@ function seedDoc(selectedScreenId: string | null) {
   };
   useMockupStore.setState({
     doc, history: [doc], historyIndex: 0, clipboard: [],
-    selectedNodeId: null, selectedNodeIds: [], selectedScreenId,
   });
+  useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId });
 }
 
 function canvasEncoding(blob: Blob | null) {
@@ -159,7 +160,7 @@ describe('protota.renderScreenshot', () => {
     await protota.renderScreenshot({ screenId: 's1' });
     const after = useMockupStore.getState();
     expect(after.doc).toBe(before.doc);
-    expect(after.selectedScreenId).toBe('s2');
+    expect(useEditorStore.getState().selectedScreenId).toBe('s2');
     expect(after.historyIndex).toBe(before.historyIndex);
   });
 });

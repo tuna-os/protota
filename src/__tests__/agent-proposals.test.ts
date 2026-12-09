@@ -3,6 +3,7 @@ import type { MockupDocument } from '../types/mockup';
 import { protota } from '../runtime/agentHandle';
 import { useProposalStore } from '../runtime/proposals';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 
 const backing = new Map<string, string>();
 globalThis.localStorage = {
@@ -26,6 +27,7 @@ const makeDoc = (): MockupDocument => ({
 });
 
 const store = () => useMockupStore.getState();
+const editor = () => useEditorStore.getState();
 const edit = () => {
   store().updateNodeProps('a1', { title: 'X' });
   store().updateNodeProps('a2', { title: 'Y' });
@@ -37,7 +39,11 @@ describe('agent proposals (#500)', () => {
     const doc = makeDoc();
     useMockupStore.setState({
       doc, history: [doc], historyIndex: 0,
-      selectedNodeId: null, selectedNodeIds: ['a1'], selectedScreenId: 's1',
+    });
+    useEditorStore.setState({
+      selectedNodeId: null,
+      selectedNodeIds: ['a1'],
+      selectedScreenId: 's1',
     });
   });
 
@@ -49,7 +55,7 @@ describe('agent proposals (#500)', () => {
     ]);
     expect(store().doc).toBe(before);
     expect(store().history).toHaveLength(1);
-    expect(store().selectedNodeIds).toEqual(['a1']);
+    expect(editor().selectedNodeIds).toEqual(['a1']);
     expect(useProposalStore.getState().pending?.candidate.screens[0].rootNode.children![0].title).toBe('X');
     expect(protota.rejectProposal()).toBe(true);
     expect(store().doc).toBe(before);
@@ -107,13 +113,13 @@ describe('agent proposals (#500)', () => {
   it('a rejected edge proposal leaves showFlows alone; accepting reveals flows', () => {
     store().addScreen('Second', 'standard');
     const [a, b] = store().doc.screens.map((sc) => sc.id);
-    useMockupStore.setState({ showFlows: false });
+    useEditorStore.setState({ showFlows: false });
     protota.propose(() => store().addEdge(a, b));
-    expect(store().showFlows).toBe(false);
+    expect(editor().showFlows).toBe(false);
     protota.rejectProposal();
-    expect(store().showFlows).toBe(false);
+    expect(editor().showFlows).toBe(false);
     protota.propose(() => store().addEdge(a, b));
     expect(protota.acceptProposal()).toBe('accepted');
-    expect(store().showFlows).toBe(true);
+    expect(editor().showFlows).toBe(true);
   });
 });

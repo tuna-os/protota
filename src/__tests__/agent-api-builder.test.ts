@@ -10,6 +10,7 @@ import type { MockupDocument, Screen } from '../types/mockup';
 import { MockupBuilder, generateMockup } from '../utils/mockupBuilder';
 import { protota } from '../runtime/agentHandle';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 
 const backing = new Map<string, string>();
 globalThis.localStorage = {
@@ -127,8 +128,8 @@ describe('protota live handle: subscription lifecycle', () => {
     };
     useMockupStore.setState({
       doc, history: [doc], historyIndex: 0, clipboard: [],
-      selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1',
     });
+    useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1' });
   });
 
   afterEach(() => {

@@ -231,7 +231,7 @@ test.describe('canvas reparent (pointer drag)', () => {
     await canvasNode(page, buttonId).click();
     await expect.poll(() => page.evaluate(() => {
       interface StoreShape { getState: () => { selectedNodeId: string | null } }
-      return (window as unknown as { __mockupStore: StoreShape }).__mockupStore.getState().selectedNodeId;
+      return (window as unknown as { __editorStore: StoreShape }).__editorStore.getState().selectedNodeId;
     })).toBe(buttonId);
     return [buttonId, clampId];
   }
@@ -286,7 +286,7 @@ test.describe('canvas reparent (pointer drag)', () => {
     // Escape must cancel the drag, not deselect the node.
     expect(await page.evaluate(() => {
       interface StoreShape { getState: () => { selectedNodeId: string | null } }
-      return (window as unknown as { __mockupStore: StoreShape }).__mockupStore.getState().selectedNodeId;
+      return (window as unknown as { __editorStore: StoreShape }).__editorStore.getState().selectedNodeId;
     })).toBe(buttonId);
   });
 

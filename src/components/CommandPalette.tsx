@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useMockupStore } from "../store/mockupStore";
+import { useEditorStore } from "../store/editorStore";
 import { LEGAL_CHILDREN, type AdwNodeType } from "../types/mockup";
 import { findNodeById } from "../utils/treeHelpers";
 import { ALL_WIDGETS } from "./widgetCatalog";
@@ -10,7 +11,8 @@ interface Props {
 }
 
 export const CommandPalette: React.FC<Props> = ({ isOpen, onClose }) => {
-  const { doc, selectedNodeId, selectedScreenId, addChildNode } = useMockupStore();
+  const { doc, addChildNode } = useMockupStore();
+  const { selectedNodeId, selectedScreenId } = useEditorStore();
   const [search, setSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 

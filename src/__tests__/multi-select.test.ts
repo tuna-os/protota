@@ -22,6 +22,7 @@ globalThis.localStorage = {
 } as Storage;
 
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 /**
  * root(box)
@@ -106,46 +107,46 @@ describe('store selection actions', () => {
     const doc = makeDoc();
     useMockupStore.setState({
       doc, history: [doc], historyIndex: 0,
-      selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1',
     });
+    useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1' });
   });
 
   it('selectNode collapses to a single-id selection', () => {
-    const s = useMockupStore.getState();
+    const s = useEditorStore.getState();
     s.selectNodes(['a1', 'a2']);
-    useMockupStore.getState().selectNode('c');
-    expect(useMockupStore.getState().selectedNodeIds).toEqual(['c']);
-    expect(useMockupStore.getState().selectedNodeId).toBe('c');
+    useEditorStore.getState().selectNode('c');
+    expect(useEditorStore.getState().selectedNodeIds).toEqual(['c']);
+    expect(useEditorStore.getState().selectedNodeId).toBe('c');
   });
 
   it('toggleNodeSelection keeps the primary as the last element', () => {
-    const s = useMockupStore.getState();
+    const s = useEditorStore.getState();
     s.selectNode('a1');
-    useMockupStore.getState().toggleNodeSelection('a2');
-    expect(useMockupStore.getState().selectedNodeIds).toEqual(['a1', 'a2']);
-    expect(useMockupStore.getState().selectedNodeId).toBe('a2');
-    useMockupStore.getState().toggleNodeSelection('a2');
-    expect(useMockupStore.getState().selectedNodeIds).toEqual(['a1']);
-    expect(useMockupStore.getState().selectedNodeId).toBe('a1');
+    useEditorStore.getState().toggleNodeSelection('a2');
+    expect(useEditorStore.getState().selectedNodeIds).toEqual(['a1', 'a2']);
+    expect(useEditorStore.getState().selectedNodeId).toBe('a2');
+    useEditorStore.getState().toggleNodeSelection('a2');
+    expect(useEditorStore.getState().selectedNodeIds).toEqual(['a1']);
+    expect(useEditorStore.getState().selectedNodeId).toBe('a1');
   });
 
   it('selectNode(null) clears the whole selection', () => {
-    useMockupStore.getState().selectNodes(['a1', 'a2']);
-    useMockupStore.getState().selectNode(null);
-    expect(useMockupStore.getState().selectedNodeIds).toEqual([]);
-    expect(useMockupStore.getState().selectedNodeId).toBeNull();
+    useEditorStore.getState().selectNodes(['a1', 'a2']);
+    useEditorStore.getState().selectNode(null);
+    expect(useEditorStore.getState().selectedNodeIds).toEqual([]);
+    expect(useEditorStore.getState().selectedNodeId).toBeNull();
   });
 
   it('selection changes never touch the undo history', () => {
     const before = useMockupStore.getState().historyIndex;
-    useMockupStore.getState().selectNodes(['a1', 'a2']);
-    useMockupStore.getState().toggleNodeSelection('c');
+    useEditorStore.getState().selectNodes(['a1', 'a2']);
+    useEditorStore.getState().toggleNodeSelection('c');
     expect(useMockupStore.getState().historyIndex).toBe(before);
     expect(useMockupStore.getState().history).toHaveLength(1);
   });
 
   it('deleteSelectedNodes removes all selected in ONE snapshot and clears selection', () => {
-    useMockupStore.getState().selectNodes(['a1', 'c']);
+    useEditorStore.getState().selectNodes(['a1', 'c']);
     const before = useMockupStore.getState().historyIndex;
     useMockupStore.getState().deleteSelectedNodes();
     const state = useMockupStore.getState();
@@ -153,7 +154,7 @@ describe('store selection actions', () => {
     const root = state.doc.screens[0].rootNode;
     expect(root.children!.map((n) => n.id)).toEqual(['a', 'b']);
     expect(root.children![0].children!.map((n) => n.id)).toEqual(['a2']);
-    expect(state.selectedNodeIds).toEqual([]);
+    expect(useEditorStore.getState().selectedNodeIds).toEqual([]);
     // A single undo restores both nodes.
     state.undo();
     const restored = useMockupStore.getState().doc.screens[0].rootNode;
@@ -162,7 +163,7 @@ describe('store selection actions', () => {
   });
 
   it('deleteSelectedNodes tolerates a selection containing a parent and its child', () => {
-    useMockupStore.getState().selectNodes(['a', 'a1']);
+    useEditorStore.getState().selectNodes(['a', 'a1']);
     const before = useMockupStore.getState().historyIndex;
     useMockupStore.getState().deleteSelectedNodes();
     const state = useMockupStore.getState();
@@ -171,7 +172,7 @@ describe('store selection actions', () => {
   });
 
   it('deleteSelectedNodes skips screen roots and pushes nothing when only roots are selected', () => {
-    useMockupStore.getState().selectNodes(['root']);
+    useEditorStore.getState().selectNodes(['root']);
     const before = useMockupStore.getState().historyIndex;
     useMockupStore.getState().deleteSelectedNodes();
     expect(useMockupStore.getState().historyIndex).toBe(before);

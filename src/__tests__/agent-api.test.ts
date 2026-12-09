@@ -3,6 +3,7 @@ import type { MockupDocument, Screen } from '../types/mockup';
 import { MockupBuilder, generateMockup } from '../utils/mockupBuilder';
 import { protota } from '../runtime/agentHandle';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import { mockupToBlueprint, blueprintToNode } from '../utils/blueprint';
 
 // The live handle drives the real store, whose mutations persist to
@@ -253,8 +254,8 @@ describe('protota live handle (ADR 0001 Part 3 item 4)', () => {
     };
     useMockupStore.setState({
       doc, history: [doc], historyIndex: 0, clipboard: [],
-      selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1',
     });
+    useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1' });
   });
 
   afterEach(() => {
@@ -267,10 +268,10 @@ describe('protota live handle (ADR 0001 Part 3 item 4)', () => {
     expect(protota.selection).toEqual([]);
     protota.selection = ['a1', 'c'];
     expect(protota.selection).toEqual(['a1', 'c']);
-    expect(useMockupStore.getState().selectedNodeId).toBe('c'); // primary = last
+    expect(useEditorStore.getState().selectedNodeId).toBe('c'); // primary = last
     // The getter hands out a copy — mutating it never touches the store.
     protota.selection.push('ghost');
-    expect(useMockupStore.getState().selectedNodeIds).toEqual(['a1', 'c']);
+    expect(useEditorStore.getState().selectedNodeIds).toEqual(['a1', 'c']);
   });
 
   it('fires selectionchange with the ordered ids, but not on an identical reselect', () => {
@@ -278,7 +279,7 @@ describe('protota live handle (ADR 0001 Part 3 item 4)', () => {
     onSelection(({ selection }) => seen.push(selection));
     protota.selection = ['a1', 'a2'];
     protota.selection = ['a1', 'a2']; // no-op: same membership and order
-    useMockupStore.getState().toggleNodeSelection('c');
+    useEditorStore.getState().toggleNodeSelection('c');
     expect(seen).toEqual([['a1', 'a2'], ['a1', 'a2', 'c']]);
   });
 

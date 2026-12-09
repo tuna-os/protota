@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import { AdwaitaRenderer } from './AdwaitaRenderer';
 import { PreviewContext, type PreviewInteraction } from '../preview/PreviewContext';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
@@ -195,7 +196,7 @@ export const PreviewOverlay: React.FC<PreviewOverlayProps> = ({
   // never act on a node "through" the overlay) and flag the root so the
   // stylesheet hides the editor chrome behind the overlay.
   useEffect(() => {
-    useMockupStore.getState().selectNode(null);
+    useEditorStore.getState().selectNode(null);
     document.documentElement.dataset.prototaPreview = 'true';
     return () => {
       delete document.documentElement.dataset.prototaPreview;

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { LEGAL_CHILDREN } from '../types/mockup';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import { findNodeById } from '../utils/treeHelpers';
 import { AddChildChip } from './AddChildChip';
 
@@ -55,7 +56,7 @@ const CHIP_H = 24;
  * drags starting on the node never land on the chip.
  */
 export const SelectionOverlay: React.FC = () => {
-  const selectedNodeId = useMockupStore((s) => s.selectedNodeId);
+  const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
   const doc = useMockupStore((s) => s.doc);
   const rootRef = useRef<HTMLDivElement>(null);
   const [geom, setGeom] = useState<OverlayGeom | null>(null);

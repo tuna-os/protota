@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, useEffectEvent } from 'react';
 import type { AdwNode } from '../types/mockup';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { ensureAdwIcon } from '../utils/adwIcons';
 import { filterDiagnostics, getDiagnosticsForNode, worstTier } from '../diagnostics/engine';
@@ -397,9 +398,9 @@ export const AdwaitaRenderer: React.FC<Props> = ({
   // The screen root resolves which header bar owns the window controls.
   const primaryHeaderBar = primaryHeaderBarId ?? (screenWidth ? findPrimaryHeaderBarId(node) : undefined);
   const {
-    selectedNodeId, selectedNodeIds, selectNode, toggleNodeSelection, doc,
-    diagnosticsEnabled, diagnostics, tierFilters, ignoredRules, ignoredInstances,
+    doc, diagnosticsEnabled, diagnostics, tierFilters, ignoredRules, ignoredInstances,
   } = useMockupStore();
+  const { selectedNodeId, selectedNodeIds, selectNode, toggleNodeSelection } = useEditorStore();
   const windowButtons = usePreferencesStore((s) => s.windowButtons);
   // Interactive preview (prototype mode): non-null inside the full-screen
   // preview overlay. All editing chrome is suppressed and clicks act on the

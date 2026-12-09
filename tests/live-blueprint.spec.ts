@@ -20,6 +20,9 @@ declare global {
         liveBlueprintStatus: string;
       };
     };
+    __editorStore: {
+      getState: () => { selectedNodeId: string | null };
+    };
   }
 }
 
@@ -96,8 +99,8 @@ test.describe('Live Blueprint syntax tier (BLP-L001)', () => {
 
     // The card anchors back onto the offending node.
     await card.click();
-    const selected = await page.evaluate(() => window.__mockupStore.getState() as unknown as { selectedNodeId: string | null });
-    expect((selected as { selectedNodeId: string | null }).selectedNodeId).toBe(nodeId);
+    const selected = await page.evaluate(() => window.__editorStore.getState().selectedNodeId);
+    expect(selected).toBe(nodeId);
 
     // The topbar badge counts it like any other error-tier diagnostic.
     await expect(page.getByTestId('diagnostics-badge')).toBeVisible();

@@ -39,7 +39,7 @@ await page.evaluate((doc) => {
 await page.reload();
 await page.evaluate(() => {
   document.documentElement.dataset.prototaCapture = 'true';
-  const store = window.__mockupStore;
+  const store = window.__editorStore;
   if (store && !store.getState().showFlows) store.getState().toggleShowFlows();
 });
 await page.waitForSelector('[data-protota-render-surface="true"]', { timeout: 30000 });

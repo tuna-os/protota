@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import { WIDGET_SCHEMAS } from '../schemas/widgetSchemas';
 import type { AdwNode } from '../types/mockup';
 import { findNodeById } from '../utils/treeHelpers';
@@ -20,7 +21,8 @@ interface Props {
  * property — applies it to that node, mirroring the inspector's IconPicker.
  */
 export const IconLibrary: React.FC<Props> = ({ isOpen, onClose }) => {
-  const { doc, selectedNodeId, selectedScreenId, updateNodeProps } = useMockupStore();
+  const { doc, updateNodeProps } = useMockupStore();
+  const { selectedNodeId, selectedScreenId } = useEditorStore();
   const [search, setSearch] = useState('');
   const [activeCat, setActiveCat] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);

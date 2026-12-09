@@ -11,7 +11,7 @@ it does not own any part of suite-common.
 
 [tuna-os/suite-common](https://github.com/tuna-os/suite-common) is the upstream
 for the GNOME GUI spec. Protota keeps a vendored, read-only snapshot in
-[`docs/spec/`](spec/README.md), including `tokens/` (spacing, sizing,
+[`docs/spec/`](spec/README.md), including `tokens/` (space, size,
 typography, style classes, icons). No Protota code, script or test reads it.
 
 ## Decision for Q4

@@ -53,7 +53,7 @@ mockups look *and behave* like real Adwaita — not pixel replicas. Live at
 |------|-------------------|-------|--------|
 | CI stability for nightly reference captures | disks + text-editor apps render consistently under Broadway | protota | 🔴 Blocked by #568 |
 | Diagnostics integration default-on | Observability metrics emitted and collected in workflow runs | protota | 🟡 Pending |
-| Suite-common design collaboration | Evaluation complete; roadmap/scope decision documented | (TBD) | 🟡 Pending |
+| Suite-common design collaboration | Evaluation complete; roadmap/scope decision documented ([scope note](docs/suite-common-scope.md), #390) | (TBD) | 🟡 Scope documented; evaluation pending |
 
 ---
 

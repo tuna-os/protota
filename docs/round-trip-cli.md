@@ -134,7 +134,7 @@ default, `--write` to apply.
 **Write patch directly (Chromium, File System Access API).** When
 `window.showDirectoryPicker` exists the dialog also offers "Write patch
 directly…": you grant a read-write handle on the checkout folder, and the
-*same* write-back core the CLI uses (extracted to `src/utils/writeback.ts`;
+*same* write-back core the CLI uses (extracted to `src/utils/writebackPlan.ts`;
 `scripts/round-trip-lib.mjs` re-exports it) runs in-page — re-import through
 the handle, three-way diff, CST patch plan. Every touched file is reported
 with per-edit labels and a unified diff before anything happens; writing

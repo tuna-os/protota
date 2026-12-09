@@ -6,7 +6,7 @@
  *   1. Discovery — walk an app checkout, find its .blp/.ui files through
  *      build metadata (gresource XML, meson.build) with a glob fallback.
  *   2. The write-back core — span-preserving Blueprint CST, three-way diff,
- *      and patch planning — re-exported from src/utils/writeback.ts, where it
+ *      and patch planning — re-exported from src/utils/writeback*.ts, where it
  *      lives environment-free so the browser's "Export → Patch into checkout"
  *      File System Access path runs the exact same logic.
  *   3. Pinned-blueprint-compiler resolution and validation (host-only).
@@ -77,17 +77,13 @@ export const bundleManifest = appBundleManifest;
 // Write-back core (CST, three-way diff, patch planning, unified diff)
 // ---------------------------------------------------------------------------
 //
-// The environment-free core was extracted to src/utils/writeback.ts (mirroring
-// the appDiscovery extraction, #118) so the browser's "Export → Patch into
-// checkout" File System Access path runs the exact same logic as this CLI.
-// Re-exported here so CLI callers and the PR #111 test suite are unchanged.
-export {
-  parseBlueprintCst,
-  indexBundleCst,
-  diffDocuments,
-  planWriteback,
-  unifiedDiff,
-} from '../src/utils/writeback.ts';
+// The environment-free core lives in src/utils/writeback{Cst,Diff,Plan}.ts and
+// unifiedDiff.ts so the browser's "Export → Patch into checkout" path runs the
+// exact same logic as this CLI.
+export { parseBlueprintCst, indexBundleCst } from '../src/utils/writebackCst.ts';
+export { diffDocuments } from '../src/utils/writebackDiff.ts';
+export { planWriteback } from '../src/utils/writebackPlan.ts';
+export { unifiedDiff } from '../src/utils/unifiedDiff.ts';
 
 // ---------------------------------------------------------------------------
 // blueprint-compiler resolution and validation

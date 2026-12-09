@@ -1,13 +1,13 @@
 /**
  * diffDocuments — the document-level three-way diff behind planWriteback
- * (src/utils/writeback.ts). writeback-core.test.ts exercises the plan end
+ * (src/utils/writebackDiff.ts). writeback-core.test.ts exercises the plan end
  * to end; this file pins every edit kind and unsupported condition of the
  * diff itself: set/unset/styles, insert with followingIds, remove, and the
  * refusals (class/type change, child reorder, opaque keys, removed screens,
  * added screens).
  */
 import { describe, expect, it } from 'vitest';
-import { diffDocuments } from '../utils/writeback';
+import { diffDocuments } from '../utils/writebackDiff';
 import type { MockupDocument, AdwNode } from '../types/mockup';
 
 function node(id: string, over: Partial<AdwNode> = {}): AdwNode {

@@ -51,9 +51,12 @@ jobs:
           # status=completed, not success: a run with terminal failures is the
           # most informative sample. Scan up to 100 runs because a run that
           # fails before Playwright carries no report.
+          # event=push, because branch=main alone matches the head branch
+          # name: a pull request from a fork branch named main is in that
+          # list, and its run can upload any file as playwright-json.
           mapfile -t entries < <(
             for page in 1 2; do
-              gh api "repos/$REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=completed&per_page=50&page=$page" \
+              gh api "repos/$REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&event=push&status=completed&per_page=50&page=$page" \
                 --jq '.workflow_runs[] | "\(.id) \(.created_at)"'
             done
           )

@@ -82,7 +82,7 @@ Four more checks run on pull requests. `npm run lint` and the Playwright suite d
   - `lockfile` runs `gh actions-lock --verify`. It fails when `.github/workflows/actions.lock` does not match the workflows. If your PR adds or changes an action, run `gh actions-lock` and commit the new `actions.lock` in the same PR.
   - `zizmor` fails when it reports a problem in the workflow files.
 - **Generated Artifacts Freshness** (`generated-artifacts-freshness.yml`) runs when your PR changes `src/data/gtkProperties.ts`, `docs/components.md`, their generator scripts, or the sources they read (`src/types/mockup.ts`, `src/schemas/widgetSchemas.ts`, `src/utils/blueprint.ts`). It regenerates both files and fails on any difference. To fix a failure, regenerate the file with `node scripts/extract-gtk-properties.mjs > src/data/gtkProperties.ts` (needs the GTK4 and libadwaita introspection data) or `npx tsx scripts/generate-component-reference.mjs`, and commit the result.
-- **Bot review requests** (`drop-bot-review-requests.yml`) removes review requests for bot PRs. It does not check your change.
+- **Bot review requests** (`drop-bot-review-requests.yml`) is a workflow that removes review requests for bot PRs. It does not check your change.
 
 The **Test & Deploy** workflow (`deploy.yml`) runs the checks in step 3 above, and the **Prose** check is in the next section.
 

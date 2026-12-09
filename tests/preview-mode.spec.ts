@@ -48,7 +48,7 @@ async function seedFlowDocument(page: Page): Promise<SeededIds> {
     const listBox = findByType(doc.screens[0].rootNode, 'list-box');
     state.addChildNode(listBox.id, 'switch-row');
 
-    state.selectNode(null);
+    (window as any).__editorStore.getState().selectNode(null);
     return { homeId, detailsId };
   });
   // Adding Details steals the canvas focus; the flow tests start from Home.
@@ -277,12 +277,13 @@ test.describe('Full-screen interactive preview', () => {
     // "newly added" effect matches one added id), not the last. Navigate
     // explicitly below rather than assuming which one won focus.
     await page.evaluate(() => {
-      const store = (window as unknown as { __mockupStore: { getState: () => {
-        addScreen: (title: string, kind: string) => void;
-        selectNode: (id: null) => void;
-      } } }).__mockupStore.getState();
+      const w = window as unknown as {
+        __mockupStore: { getState: () => { addScreen: (title: string, kind: string) => void } };
+        __editorStore: { getState: () => { selectNode: (id: null) => void } };
+      };
+      const store = w.__mockupStore.getState();
       for (let i = 0; i < 4; i++) store.addScreen(`Extra ${i}`, 'standard');
-      store.selectNode(null);
+      w.__editorStore.getState().selectNode(null);
     });
 
     await page.getByTitle('Toggle Desktop Preview').click();

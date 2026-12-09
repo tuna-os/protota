@@ -19,7 +19,6 @@ interface StoreState {
   };
   history: unknown[];
   historyIndex: number;
-  selectNode: (nodeId: string | null, screenId?: string) => void;
 }
 
 const storeState = (page: Page) =>
@@ -144,8 +143,8 @@ test.describe('screen resize', () => {
     await seedSingleScreen(page);
     const { screen } = await storeState(page);
     await page.evaluate(({ rootId, id }) => {
-      (window as unknown as { __mockupStore: { getState: () => StoreState } })
-        .__mockupStore.getState().selectNode(rootId, id);
+      (window as unknown as { __editorStore: { getState: () => { selectNode: (nodeId: string, screenId: string) => void } } })
+        .__editorStore.getState().selectNode(rootId, id);
     }, { rootId: screen.rootId, id: screen.id });
 
     const widthInput = page.getByTestId('screen-width-input');

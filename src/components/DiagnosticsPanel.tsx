@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import type { Diagnostic, DiagnosticTier } from '../diagnostics/types';
 import { filterDiagnostics } from '../diagnostics/engine';
 import { useLiveBlueprint } from '../diagnostics/useLiveBlueprint';
@@ -61,14 +62,13 @@ export const DiagnosticsPanel: React.FC = () => {
     ignoreInstance,
     clearIgnores,
     applyQuickFix,
-    selectNode,
-    selectedNodeId,
     liveBlueprintEnabled,
     liveBlueprintStatus,
     liveBlueprintError,
     liveBlueprintDiagnostics,
     toggleLiveBlueprint,
   } = useMockupStore();
+  const { selectNode, selectedNodeId } = useEditorStore();
 
   // Live syntax tier driver (BLP-L001): only checks while this panel exists
   // and the user opted in — the Pyodide download never happens on app start.

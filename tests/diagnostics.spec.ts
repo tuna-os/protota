@@ -11,10 +11,12 @@ declare global {
     __mockupStore: {
       getState: () => {
         doc: { screens: Array<{ id: string; rootNode: unknown }> };
-        selectedNodeId: string | null;
         diagnostics: Array<{ ruleId: string; nodeId: string }>;
         updateNodeProps: (nodeId: string, props: Record<string, unknown>) => void;
       };
+    };
+    __editorStore: {
+      getState: () => { selectedNodeId: string | null };
     };
   }
 }
@@ -84,7 +86,7 @@ test.describe('Diagnostics (#95)', () => {
 
     await page.locator('[data-testid="diagnostic-card"][data-rule-id="HIG-W001"]').click();
     await expect(page.locator('.selected-outline').first()).toBeVisible();
-    const selected = await page.evaluate(() => window.__mockupStore.getState().selectedNodeId);
+    const selected = await page.evaluate(() => window.__editorStore.getState().selectedNodeId);
     expect(selected).toBe(boxId);
   });
 

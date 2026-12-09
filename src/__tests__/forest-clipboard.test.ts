@@ -18,6 +18,7 @@ globalThis.localStorage = {
 } as Storage;
 
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 /**
  * s1 root(box)          s2 s2root(box)   s3 proot(preferences-dialog)
@@ -68,6 +69,7 @@ function makeDoc(): MockupDocument {
 }
 
 const state = () => useMockupStore.getState();
+const editor = () => useEditorStore.getState();
 const childIds = (screenIndex: number, path: string[] = []): string[] => {
   let node = state().doc.screens[screenIndex].rootNode;
   for (const id of path) node = node.children!.find((child) => child.id === id)!;
@@ -83,8 +85,8 @@ beforeEach(() => {
   const doc = makeDoc();
   useMockupStore.setState({
     doc, history: [doc], historyIndex: 0, clipboard: [],
-    selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1',
   });
+  useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1' });
 });
 
 describe('copyNodes', () => {
@@ -176,14 +178,14 @@ describe('pasteNodes', () => {
 
 describe('cutNodes', () => {
   it('copies, then deletes the copied roots in ONE snapshot; paste completes the move', () => {
-    state().selectNodes(['a1', 'c']);
+    editor().selectNodes(['a1', 'c']);
     const before = state().historyIndex;
     state().cutNodes(['a1', 'c']);
     expect(state().clipboard.map((tree) => tree.id)).toEqual(['a1', 'c']);
     expect(childIds(0)).toEqual(['a', 'b']);
     expect(childIds(0, ['a'])).toEqual(['a2']);
     expect(state().historyIndex).toBe(before + 1);
-    expect(state().selectedNodeIds).toEqual([]);
+    expect(editor().selectedNodeIds).toEqual([]);
     // Cross-screen move: paste the cut forest into screen 2.
     const { pastedIds } = state().pasteNodes('d');
     expect(childTypes(1, ['d'])).toEqual(['button', 'button']);

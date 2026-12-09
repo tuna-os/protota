@@ -13,6 +13,7 @@
 
 import type { MockupDocument } from '../types/mockup';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import { propose, acceptProposal, rejectProposal, useProposalStore } from './proposals';
 import { resolveScreenshotTarget, type ScreenshotOptions } from '../utils/renderRequest';
 
@@ -46,16 +47,20 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * Push-based wiring: one zustand subscription exists while any listener is
- * registered, torn down when the last one leaves. No polling anywhere.
+ * Push-based wiring: one zustand subscription per store (selection lives in
+ * the editor store, the document in the mockup store) exists while any
+ * listener is registered, torn down when the last one leaves. No polling
+ * anywhere.
  */
 function ensureLiveSubscription(): void {
   if (liveUnsubscribe) return;
-  liveUnsubscribe = useMockupStore.subscribe((state, prev) => {
+  const unsubscribeSelection = useEditorStore.subscribe((state, prev) => {
     if (!sameIds(state.selectedNodeIds, prev.selectedNodeIds)) {
       const payload = { selection: [...state.selectedNodeIds] };
       liveListeners.selectionchange.forEach((cb) => cb(payload));
     }
+  });
+  const unsubscribeDocument = useMockupStore.subscribe((state, prev) => {
     // A snapshot happened iff the history advanced (mutation / transaction
     // commit) or the cursor moved (undo / redo). Transient transaction
     // states change `doc` alone and stay silent.
@@ -64,6 +69,10 @@ function ensureLiveSubscription(): void {
       liveListeners.documentchange.forEach((cb) => cb(payload));
     }
   });
+  liveUnsubscribe = () => {
+    unsubscribeSelection();
+    unsubscribeDocument();
+  };
 }
 
 function releaseLiveSubscriptionIfIdle(): void {
@@ -86,10 +95,10 @@ export const protota = {
    * tolerated the way the store tolerates them). Never touches undo.
    */
   get selection(): string[] {
-    return [...useMockupStore.getState().selectedNodeIds];
+    return [...useEditorStore.getState().selectedNodeIds];
   },
   set selection(ids: string[]) {
-    useMockupStore.getState().selectNodes(ids);
+    useEditorStore.getState().selectNodes(ids);
   },
 
   /** Subscribe to a live event. See {@link PrototaEventMap} for payloads. */
@@ -153,8 +162,11 @@ export const protota = {
    * screenshot instead (docs/render-api.md).
    */
   async renderScreenshot(options: ScreenshotOptions = {}): Promise<Blob> {
-    const state = useMockupStore.getState();
-    const target = resolveScreenshotTarget(state.doc, options, state.selectedScreenId);
+    const target = resolveScreenshotTarget(
+      useMockupStore.getState().doc,
+      options,
+      useEditorStore.getState().selectedScreenId,
+    );
 
     // Dynamic imports keep this DOM-heavy path out of the module graph that
     // node-side consumers (unit tests, the round-trip CLI) load.

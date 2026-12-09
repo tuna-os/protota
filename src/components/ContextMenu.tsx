@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import type { MenuItem } from './MenuData';
 
 /** A menu entry as this component renders it: `danger` tints the destructive one. */
@@ -18,10 +19,12 @@ type GtkPopoverElement = HTMLElement & { anchor: HTMLElement | null };
 
 export const ContextMenu: React.FC<Props> = ({ x, y, kind, onRename, onClose }) => {
   const {
-    deleteNode, selectedNodeId, undo, redo, screenSelected, selectedScreenId,
-    deleteScreen, cutNodes, copyNodes, pasteNodes, duplicateNodes, selectNodes,
-    selectedNodeIds, setShowAddScreenModal,
+    deleteNode, undo, redo, deleteScreen, cutNodes, copyNodes, pasteNodes, duplicateNodes,
   } = useMockupStore();
+  const {
+    selectedNodeId, screenSelected, selectedScreenId, selectNodes, selectedNodeIds,
+    setShowAddScreenModal,
+  } = useEditorStore();
 
   const bindPopover = (el: GtkPopoverElement | null) => {
     if (!el) return;

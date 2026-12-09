@@ -1,5 +1,6 @@
 import React from "react";
 import { useMockupStore } from "../store/mockupStore";
+import { useEditorStore } from "../store/editorStore";
 import { WIDGET_SCHEMAS } from "../schemas/widgetSchemas";
 import { LEGAL_SLOTS } from "../types/mockup";
 import type { AdwNode } from "../types/mockup";
@@ -73,7 +74,8 @@ const SpacingScaleField: React.FC<{
 };
 
 export const InspectorPanel: React.FC = () => {
-  const { doc, selectedNodeId, selectedNodeIds, selectedScreenId, updateNodeProps, updateScreenProps, addEdge, removeEdge } = useMockupStore();
+  const { doc, updateNodeProps, updateScreenProps, addEdge, removeEdge } = useMockupStore();
+  const { selectedNodeId, selectedNodeIds, selectedScreenId } = useEditorStore();
 
   const selectedScreen = doc.screens.find((s) => s.id === selectedScreenId);
   const selectedNode: AdwNode | null = (() => {

@@ -14,9 +14,13 @@ declare global {
       getState: () => {
         doc: { screens: Array<{ id: string; rootNode: unknown }> };
         historyIndex: number;
-        selectNode: (nodeId: string | null, screenId?: string) => void;
         updateNodeProps: (nodeId: string, props: Record<string, unknown>) => void;
         undo: () => void;
+      };
+    };
+    __editorStore: {
+      getState: () => {
+        selectNode: (nodeId: string | null, screenId?: string) => void;
       };
     };
   }
@@ -65,7 +69,7 @@ async function boxSpacing(page: Page, boxId: string): Promise<number | undefined
 const selectInStore = (page: Page, nodeId: string) =>
   page.evaluate((id) => {
     const state = window.__mockupStore.getState();
-    state.selectNode(id, state.doc.screens[0].id);
+    window.__editorStore.getState().selectNode(id, state.doc.screens[0].id);
   }, nodeId);
 
 const historyIndex = (page: Page) =>

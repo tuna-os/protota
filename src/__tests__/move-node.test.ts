@@ -19,6 +19,7 @@ globalThis.localStorage = {
 } as Storage;
 
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 /**
  * root(box)
@@ -83,10 +84,10 @@ describe('moveNode', () => {
       doc,
       history: [doc],
       historyIndex: 0,
-      selectedNodeId: null,
       diagnosticsEnabled: false,
       diagnostics: [],
     });
+    useEditorStore.setState({ selectedNodeId: null });
   });
 
   it('reparents a node into another container', () => {

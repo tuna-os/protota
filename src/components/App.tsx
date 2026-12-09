@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { isStarterDocument, persistDocumentSource, useMockupStore } from "../store/mockupStore";
+import { useEditorStore } from "../store/editorStore";
 import { loadPanelState, savePanelState } from "../store/persistence";
 import { LayersPanel } from "./LayersPanel";
 import { WidgetPalette } from "./WidgetPalette";
@@ -68,26 +69,28 @@ export const App: React.FC = () => {
     doc,
     undo,
     redo,
-    setShowAddScreenModal,
-    showAddScreenModal,
-    selectedNodeId,
-    selectedNodeIds,
     deleteNode,
     deleteSelectedNodes,
     moveNodeUp,
     moveNodeDown,
-    selectNode,
-    selectNodes,
     addChildNode,
-    selectedScreenId,
     copyNodes,
     cutNodes,
     pasteNodes,
     duplicateNodes,
     toggleDiagnostics,
-    toggleShowFlows,
     diagnosticsEnabled,
   } = useMockupStore();
+  const {
+    setShowAddScreenModal,
+    showAddScreenModal,
+    selectedNodeId,
+    selectedNodeIds,
+    selectNode,
+    selectNodes,
+    selectedScreenId,
+    toggleShowFlows,
+  } = useEditorStore();
 
   // Panel defaults: both drawers start closed on mobile viewports, on a
   // blank canvas, and on first start while the pristine starter template is
@@ -150,7 +153,7 @@ export const App: React.FC = () => {
     if (inCanvas && target.closest(".protota-preview-overlay, .protota-zoom-bar, .protota-resize-handle, .protota-screen-delete-notice, .protota-add-affordance")) return;
     e.preventDefault();
     // Right-click selects what it lands on, so the menu acts on the target.
-    const store = useMockupStore.getState();
+    const store = useEditorStore.getState();
     let kind: "node" | "screen" | "canvas";
     if (inLayers) {
       // Rows carry their own ids. Branching also keeps the shared
@@ -309,7 +312,7 @@ export const App: React.FC = () => {
     const onShowIconLibrary = () => setShowIconLibrary(true);
     const onShowImportApp = () => setShowImportApp(true);
     const onShowWriteback = () => setShowWriteback(true);
-    const onNewScreen = () => useMockupStore.getState().setShowAddScreenModal(true);
+    const onNewScreen = () => useEditorStore.getState().setShowAddScreenModal(true);
     const onCodeExport = () => setShowExportModal(true);
     const onExportPng = () => void exportPng();
     const onExportBlueprint = () => exportBlueprint();

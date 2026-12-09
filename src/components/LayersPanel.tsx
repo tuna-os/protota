@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMockupStore } from '../store/mockupStore';
+import { useEditorStore } from '../store/editorStore';
 import type { AdwNode, AdwNodeType, Screen } from '../types/mockup';
 import { LEGAL_CHILDREN } from '../types/mockup';
 import { findNodeById, findNodeLocation } from '../utils/treeHelpers';
@@ -55,11 +56,13 @@ interface Props {
 
 export const LayersPanel: React.FC<Props> = ({ renameRequest, onRenameConsumed }) => {
   const {
-    doc, selectedNodeId, selectedNodeIds, selectNode, toggleNodeSelection,
-    selectNodes, updateNodeProps, moveNodeUp, moveNodeDown,
-    moveNode, addChildNode,
-    selectScreen, selectedScreenId, screenSelected, deleteScreen, updateScreenProps,
+    doc, updateNodeProps, moveNodeUp, moveNodeDown, moveNode, addChildNode, deleteScreen,
+    updateScreenProps,
   } = useMockupStore();
+  const {
+    selectedNodeId, selectedNodeIds, selectNode, toggleNodeSelection, selectNodes, selectScreen,
+    selectedScreenId, screenSelected,
+  } = useEditorStore();
 
   // The panel had no expand state before keyboard navigation; collapse is a
   // view concern, so it lives here rather than in the document.

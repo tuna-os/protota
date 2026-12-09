@@ -21,6 +21,7 @@ globalThis.localStorage = {
 } as Storage;
 
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 function makeScreen(id: string, title: string): Screen {
   return {
@@ -52,6 +53,8 @@ function seed(doc: MockupDocument) {
     doc,
     history: [doc],
     historyIndex: 0,
+  });
+  useEditorStore.setState({
     selectedNodeId: null,
     selectedNodeIds: [],
     selectedScreenId: doc.screens[0]?.id ?? null,
@@ -64,9 +67,9 @@ beforeEach(() => seed(makeDoc()));
 
 describe('selectScreen', () => {
   it('marks the screen as the explicit selection and clears node selection', () => {
-    useMockupStore.getState().selectNodes(['s1-a', 's1-b'], 's1');
-    useMockupStore.getState().selectScreen('s2');
-    const s = useMockupStore.getState();
+    useEditorStore.getState().selectNodes(['s1-a', 's1-b'], 's1');
+    useEditorStore.getState().selectScreen('s2');
+    const s = useEditorStore.getState();
     expect(s.screenSelected).toBe(true);
     expect(s.selectedScreenId).toBe('s2');
     expect(s.selectedNodeId).toBeNull();
@@ -74,41 +77,41 @@ describe('selectScreen', () => {
   });
 
   it('is cleared by any node-selection action (mutual exclusion)', () => {
-    const store = useMockupStore.getState();
+    const store = useEditorStore.getState();
     store.selectScreen('s2');
     store.selectNode('s2-a', 's2');
-    expect(useMockupStore.getState().screenSelected).toBe(false);
+    expect(useEditorStore.getState().screenSelected).toBe(false);
 
     store.selectScreen('s2');
     store.toggleNodeSelection('s2-a', 's2');
-    expect(useMockupStore.getState().screenSelected).toBe(false);
+    expect(useEditorStore.getState().screenSelected).toBe(false);
 
     store.selectScreen('s2');
     store.selectNodes(['s2-a'], 's2');
-    expect(useMockupStore.getState().screenSelected).toBe(false);
+    expect(useEditorStore.getState().screenSelected).toBe(false);
   });
 
   it('selectNode(null) — canvas click / Escape — also drops the screen selection', () => {
-    useMockupStore.getState().selectScreen('s2');
-    useMockupStore.getState().selectNode(null);
-    const s = useMockupStore.getState();
+    useEditorStore.getState().selectScreen('s2');
+    useEditorStore.getState().selectNode(null);
+    const s = useEditorStore.getState();
     expect(s.screenSelected).toBe(false);
     expect(s.selectedScreenId).toBe('s2'); // active-screen context survives
   });
 
   it('ignores unknown screen ids and clears on null', () => {
-    useMockupStore.getState().selectScreen('nope');
-    expect(useMockupStore.getState().screenSelected).toBe(false);
-    useMockupStore.getState().selectScreen('s3');
-    useMockupStore.getState().selectScreen(null);
-    const s = useMockupStore.getState();
+    useEditorStore.getState().selectScreen('nope');
+    expect(useEditorStore.getState().screenSelected).toBe(false);
+    useEditorStore.getState().selectScreen('s3');
+    useEditorStore.getState().selectScreen(null);
+    const s = useEditorStore.getState();
     expect(s.screenSelected).toBe(false);
     expect(s.selectedScreenId).toBe('s3');
   });
 
   it('selection is editor state — never a history entry', () => {
     const before = useMockupStore.getState().history.length;
-    useMockupStore.getState().selectScreen('s2');
+    useEditorStore.getState().selectScreen('s2');
     expect(useMockupStore.getState().history.length).toBe(before);
   });
 });
@@ -133,31 +136,31 @@ describe('deleteScreen', () => {
   });
 
   it('moves the screen selection to the neighbour so repeated Delete walks on', () => {
-    useMockupStore.getState().selectScreen('s2');
+    useEditorStore.getState().selectScreen('s2');
     useMockupStore.getState().deleteScreen('s2');
-    let s = useMockupStore.getState();
+    let s = useEditorStore.getState();
     expect(s.selectedScreenId).toBe('s3');
     expect(s.screenSelected).toBe(true);
 
     // Deleting the last-in-order screen falls back to the previous one.
     useMockupStore.getState().deleteScreen('s3');
-    s = useMockupStore.getState();
+    s = useEditorStore.getState();
     expect(s.selectedScreenId).toBe('s1');
     expect(s.screenSelected).toBe(true);
   });
 
   it('keeps the active-screen context untouched when deleting another screen', () => {
-    useMockupStore.getState().selectNode('s1-a', 's1');
+    useEditorStore.getState().selectNode('s1-a', 's1');
     useMockupStore.getState().deleteScreen('s3');
-    const s = useMockupStore.getState();
+    const s = useEditorStore.getState();
     expect(s.selectedScreenId).toBe('s1');
     expect(s.selectedNodeId).toBe('s1-a');
   });
 
   it('drops selected node ids that lived on the deleted screen', () => {
-    useMockupStore.getState().selectNodes(['s1-a', 's2-a'], 's2');
+    useEditorStore.getState().selectNodes(['s1-a', 's2-a'], 's2');
     useMockupStore.getState().deleteScreen('s2');
-    const s = useMockupStore.getState();
+    const s = useEditorStore.getState();
     expect(s.selectedNodeIds).toEqual(['s1-a']);
     expect(s.selectedNodeId).toBe('s1-a');
   });
@@ -169,10 +172,10 @@ describe('deleteScreen', () => {
     const s = useMockupStore.getState();
     expect(ok).toBe(false);
     expect(s.doc.screens).toHaveLength(1);
-    expect(s.screenDeleteNotice).toMatch(/last screen/i);
+    expect(useEditorStore.getState().screenDeleteNotice).toMatch(/last screen/i);
     expect(s.history.length).toBe(before);
-    s.clearScreenDeleteNotice();
-    expect(useMockupStore.getState().screenDeleteNotice).toBeNull();
+    useEditorStore.getState().clearScreenDeleteNotice();
+    expect(useEditorStore.getState().screenDeleteNotice).toBeNull();
   });
 
   it('returns false for an unknown screen id', () => {

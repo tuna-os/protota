@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect, useEffectEvent, useMemo } from "react";
 import { useMockupStore } from "../store/mockupStore";
+import { useEditorStore } from "../store/editorStore";
 import { AdwaitaRenderer } from "./AdwaitaRenderer";
 import { CanvasErrorBoundary } from "./CanvasErrorBoundary";
 import { BottomBar } from "./BottomBar";
@@ -48,11 +49,11 @@ function zoomAtPoint(
 }
 
 export const ViewportCanvas: React.FC = () => {
+  const { doc } = useMockupStore();
   const {
-    doc, selectNode, showFlows,
-    selectScreen, selectedScreenId, screenSelected,
-    screenDeleteNotice, clearScreenDeleteNotice,
-  } = useMockupStore();
+    selectNode, showFlows, selectScreen, selectedScreenId, screenSelected, screenDeleteNotice,
+    clearScreenDeleteNotice,
+  } = useEditorStore();
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -243,11 +244,11 @@ export const ViewportCanvas: React.FC = () => {
 
   const handleCanvasKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-    const store = useMockupStore.getState();
-    if (!store.screenSelected || !store.selectedScreenId) return;
+    const { screenSelected, selectedScreenId } = useEditorStore.getState();
+    if (!screenSelected || !selectedScreenId) return;
     e.preventDefault();
     e.stopPropagation();
-    store.deleteScreen(store.selectedScreenId);
+    useMockupStore.getState().deleteScreen(selectedScreenId);
   }, []);
 
   // The last-screen refusal notice is transient chrome: show, then clear.
@@ -300,7 +301,7 @@ export const ViewportCanvas: React.FC = () => {
         const store = useMockupStore.getState();
         const id = store.addChildNode(target.parentId, drag.widgetType, target.slot, target.index);
         if (id) {
-          store.selectNode(id, target.screenId);
+          useEditorStore.getState().selectNode(id, target.screenId);
           noteDropQuantise(store.doc, target.parentId, target.screenId);
         }
       }
@@ -328,7 +329,7 @@ export const ViewportCanvas: React.FC = () => {
     if (!sourceEl) return;
     const nodeId = sourceEl.dataset.nodeId!;
     const store = useMockupStore.getState();
-    if (nodeId !== store.selectedNodeId) return;
+    if (nodeId !== useEditorStore.getState().selectedNodeId) return;
     // Screen roots are anchors, not draggable layers.
     if (store.doc.screens.some((s) => s.rootNode.id === nodeId)) return;
     let draggedType: AdwNodeType | null = null;
@@ -451,7 +452,7 @@ export const ViewportCanvas: React.FC = () => {
     const gesture = {
       startX: e.clientX, startY: e.clientY, active: false,
       additive: e.shiftKey,
-      baseline: useMockupStore.getState().selectedNodeIds,
+      baseline: useEditorStore.getState().selectedNodeIds,
     };
 
     const applySelection = (rect: { left: number; top: number; width: number; height: number }) => {
@@ -483,7 +484,7 @@ export const ViewportCanvas: React.FC = () => {
       const ids = filterShallowest(hits, doc.screens);
       const merged = gesture.additive ? unionSelection(gesture.baseline, ids) : ids;
       const screen = merged.length ? screenOf(doc.screens, merged[merged.length - 1]) : null;
-      useMockupStore.getState().selectNodes(merged, screen?.id);
+      useEditorStore.getState().selectNodes(merged, screen?.id);
     };
 
     const onMove = (ev: PointerEvent) => {
@@ -514,7 +515,7 @@ export const ViewportCanvas: React.FC = () => {
         const doc = useMockupStore.getState().doc;
         const last = gesture.baseline[gesture.baseline.length - 1];
         const screen = last ? screenOf(doc.screens, last) : null;
-        useMockupStore.getState().selectNodes(gesture.baseline, screen?.id);
+        useEditorStore.getState().selectNodes(gesture.baseline, screen?.id);
       }
     };
 

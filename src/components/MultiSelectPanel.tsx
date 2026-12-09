@@ -1,5 +1,6 @@
 import React from "react";
 import { useMockupStore } from "../store/mockupStore";
+import { useEditorStore } from "../store/editorStore";
 import {
   computeAlignEdits, computeDistributeEdits,
   type AlignMode, type DistributeAxis,
@@ -24,7 +25,8 @@ const ALIGN_BUTTONS: Array<{ mode: AlignMode; label: string; title: string }> = 
 ];
 
 export const MultiSelectPanel: React.FC = () => {
-  const { doc, selectedNodeIds, updateNodesProps, deleteSelectedNodes } = useMockupStore();
+  const { doc, updateNodesProps, deleteSelectedNodes } = useMockupStore();
+  const { selectedNodeIds } = useEditorStore();
 
   const applyAlign = (mode: AlignMode) => {
     const edits = computeAlignEdits(doc, selectedNodeIds, mode);

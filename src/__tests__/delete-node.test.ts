@@ -26,6 +26,7 @@ globalThis.localStorage = {
 } as Storage;
 
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 /**
  * Two screens with IDENTICAL trees — the shape every multi-screen preset
@@ -74,17 +75,15 @@ describe('deleteNode (#137)', () => {
       doc,
       history: [doc],
       historyIndex: 0,
-      selectedNodeId: null,
-      selectedNodeIds: [],
-      selectedScreenId: 's1',
       diagnosticsEnabled: false,
       diagnostics: [],
     });
+    useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1' });
   });
 
   it('deleting a screen root is a no-op: document and history untouched', () => {
     const { doc, history } = useMockupStore.getState();
-    useMockupStore.getState().selectNode('root', 's1');
+    useEditorStore.getState().selectNode('root', 's1');
     useMockupStore.getState().deleteNode('root');
     const after = useMockupStore.getState();
     expect(after.doc).toBe(doc);
@@ -98,14 +97,14 @@ describe('deleteNode (#137)', () => {
     // s2's root is an anchor; s1 has no node whose id is 'root' EXCEPT its
     // own root. Before the fix the global first-match search could walk into
     // other screens and delete an unrelated node carrying the same id.
-    useMockupStore.getState().selectNode('root', 's2');
+    useEditorStore.getState().selectNode('root', 's2');
     useMockupStore.getState().deleteNode('root');
     expect(has('s1', 'content')).toBe(true);
     expect(has('s2', 'content')).toBe(true);
   });
 
   it('deletes the selected node from the SELECTED screen, not the first id match', () => {
-    useMockupStore.getState().selectNode('content', 's2');
+    useEditorStore.getState().selectNode('content', 's2');
     useMockupStore.getState().deleteNode('content');
     // Screen 1 keeps its identical-id subtree; screen 2 loses it.
     expect(has('s1', 'content')).toBe(true);
@@ -113,11 +112,11 @@ describe('deleteNode (#137)', () => {
   });
 
   it('clears the selection and records one undoable snapshot on a real delete', () => {
-    useMockupStore.getState().selectNode('child', 's1');
+    useEditorStore.getState().selectNode('child', 's1');
     useMockupStore.getState().deleteNode('child');
     const after = useMockupStore.getState();
     expect(has('s1', 'child')).toBe(false);
-    expect(after.selectedNodeId).toBeNull();
+    expect(useEditorStore.getState().selectedNodeId).toBeNull();
     expect(after.history).toHaveLength(2);
     useMockupStore.getState().undo();
     expect(has('s1', 'child')).toBe(true);

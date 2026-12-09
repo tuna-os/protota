@@ -8,7 +8,8 @@ import { instanceKey } from '../diagnostics/types';
 import { runDiagnostics } from '../diagnostics/engine';
 import { runRoundTripCheck } from '../diagnostics/blueprintSource';
 import { findNodeLocation, findNodeById } from '../utils/treeHelpers';
-import { toggleSelection, unionSelection, filterShallowest } from '../utils/selection';
+import { filterShallowest } from '../utils/selection';
+import { setScreenLookup, useEditorStore, type EditorState } from './editorStore';
 import {
   loadIgnores,
   loadPersistedDocument,
@@ -39,36 +40,18 @@ import {
 
 const MAX_HISTORY = 50;
 
+/**
+ * Selection and canvas chrome live in the EditorStore (#360). Document
+ * operations that invalidate a selection update it there, BEFORE they commit
+ * the document, so no render sees a selected id whose node is already gone.
+ */
+const editor = () => useEditorStore.getState();
+const setEditor = useEditorStore.setState;
+
 interface MockupState {
   doc: MockupDocument;
-  /** Primary (last-selected) node — what the inspector and single-node ops use. */
-  selectedNodeId: string | null;
-  /**
-   * Ordered multi-selection (#79, penpot-study.md §3). The primary is always
-   * the last element; `selectedNodeId` mirrors it. Editor state, never
-   * document state — selection does not go through pushSnapshot/undo.
-   */
-  selectedNodeIds: string[];
-  selectedScreenId: string | null;
-  /**
-   * Whole-screen selection (#138). `selectedScreenId` alone is the *active
-   * screen context* (it always points somewhere so the inspector, command
-   * palette, and render targeting have a screen to talk about); this flag
-   * marks it as an explicit selection of the screen itself. Screen and node
-   * selection are mutually exclusive: `selectScreen` clears the node
-   * selection, and every node-selection action clears this flag — so the
-   * global Delete shortcut (which keys off `selectedNodeId(s)`) can never
-   * double-handle a screen deletion. Editor state, never undoable.
-   */
-  screenSelected: boolean;
-  /**
-   * Visible reason the last deleteScreen refused (the last-screen rule).
-   * Transient editor chrome; surfaces show it briefly and clear it.
-   */
-  screenDeleteNotice: string | null;
   history: MockupDocument[];
   historyIndex: number;
-  showAddScreenModal: boolean;
   /** Diagnostics (#95) — renames lintEnabled/violations/toggleLint. */
   diagnosticsEnabled: boolean;
   diagnostics: Diagnostic[];
@@ -90,20 +73,7 @@ interface MockupState {
   ignoredRules: string[];
   /** `${ruleId}:${nodeId}` dismissals (persisted). */
   ignoredInstances: string[];
-  /** Flow-edge connectors between screens (#11) drawn on the canvas. */
-  showFlows: boolean;
 
-  selectNode: (nodeId: string | null, screenId?: string) => void;
-  /** Ctrl/Cmd-click: toggle membership; primary becomes the last element. */
-  toggleNodeSelection: (nodeId: string, screenId?: string) => void;
-  /** Replace (or with `additive`, union into) the selection with `ids`. */
-  selectNodes: (ids: string[], screenId?: string, additive?: boolean) => void;
-  /**
-   * Select a whole screen (#138): title click on canvas, screen row in the
-   * Layers panel. Clears the node selection (see `screenSelected`). Passing
-   * null clears the screen selection but keeps the active-screen context.
-   */
-  selectScreen: (screenId: string | null) => void;
   /**
    * Delete a whole screen — nodes, its flow edges, everything — in ONE undo
    * snapshot. Screens have no stored x/y: the canvas lays them out as a
@@ -115,7 +85,6 @@ interface MockupState {
    * act with its own affordance (clearCanvas / presets), not a Delete press.
    */
   deleteScreen: (screenId: string) => boolean;
-  clearScreenDeleteNotice: () => void;
   updateNodeProps: (nodeId: string, props: Partial<AdwNode>) => void;
   /**
    * Batched multi-node property edit in ONE undo snapshot — the store
@@ -188,11 +157,9 @@ interface MockupState {
   /** Status/result updates from the useLiveBlueprint driver. */
   setLiveBlueprintState: (partial: Partial<Pick<MockupState,
     'liveBlueprintStatus' | 'liveBlueprintError' | 'liveBlueprintDiagnostics'>>) => void;
-  toggleShowFlows: () => void;
   /** Connect two screens with a navigation flow edge (#11). */
   addEdge: (sourceScreenId: string, targetScreenId: string) => void;
   removeEdge: (edgeId: string) => void;
-  setShowAddScreenModal: (show: boolean) => void;
   clearCanvas: () => void;
   /**
    * Forest clipboard (ADR 0001 Part 3 item 3): an ordered list of copied
@@ -262,14 +229,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
 
   return {
     doc: startDoc,
-    selectedNodeId: null,
-    selectedNodeIds: [],
-    selectedScreenId: startDoc.screens[0]?.id || null,
-    screenSelected: false,
-    screenDeleteNotice: null,
     history: [startDoc],
     historyIndex: 0,
-    showAddScreenModal: false,
     diagnosticsEnabled: true,
     diagnostics: runDiagnostics(startDoc),
     exportCheck: [],
@@ -279,59 +240,13 @@ export const useMockupStore = create<MockupState>((set, get) => {
     liveBlueprintDiagnostics: [],
     tierFilters: { error: true, warning: true, suggestion: true },
     ...(() => { const ignores = loadIgnores(); return { ignoredRules: ignores.rules, ignoredInstances: ignores.instances }; })(),
-    showFlows: false,
-
-    selectNode: (nodeId, screenId) =>
-      set({
-        selectedNodeId: nodeId,
-        selectedNodeIds: nodeId ? [nodeId] : [],
-        selectedScreenId: screenId ?? get().selectedScreenId,
-        screenSelected: false,
-      }),
-
-    toggleNodeSelection: (nodeId, screenId) => {
-      const selectedNodeIds = toggleSelection(get().selectedNodeIds, nodeId);
-      set({
-        selectedNodeIds,
-        selectedNodeId: selectedNodeIds[selectedNodeIds.length - 1] ?? null,
-        selectedScreenId: screenId ?? get().selectedScreenId,
-        screenSelected: false,
-      });
-    },
-
-    selectNodes: (ids, screenId, additive) => {
-      const selectedNodeIds = additive ? unionSelection(get().selectedNodeIds, ids) : [...ids];
-      set({
-        selectedNodeIds,
-        selectedNodeId: selectedNodeIds[selectedNodeIds.length - 1] ?? null,
-        selectedScreenId: screenId ?? get().selectedScreenId,
-        screenSelected: false,
-      });
-    },
-
-    selectScreen: (screenId) => {
-      if (screenId === null) {
-        set({ screenSelected: false });
-        return;
-      }
-      if (!get().doc.screens.some((screen) => screen.id === screenId)) return;
-      // Screen selection replaces node selection (mutual exclusion, #138):
-      // with no selected node ids, the global Delete shortcut no-ops and the
-      // canvas/panel handlers own the whole-screen deletion.
-      set({
-        selectedScreenId: screenId,
-        screenSelected: true,
-        selectedNodeId: null,
-        selectedNodeIds: [],
-      });
-    },
 
     deleteScreen: (screenId) => {
       const { doc } = get();
       const index = doc.screens.findIndex((screen) => screen.id === screenId);
       if (index < 0) return false;
       if (doc.screens.length === 1) {
-        set({ screenDeleteNotice: 'Can’t delete the last screen — a document always keeps one.' });
+        setEditor({ screenDeleteNotice: 'Can’t delete the last screen — a document always keeps one.' });
         return false;
       }
       const nextDoc = produce(doc, (draft) => {
@@ -343,26 +258,22 @@ export const useMockupStore = create<MockupState>((set, get) => {
         );
       });
       // Any selected nodes living on the deleted screen leave the selection.
-      const surviving = get().selectedNodeIds.filter((id) =>
+      const surviving = editor().selectedNodeIds.filter((id) =>
         nextDoc.screens.some((screen) => findNodeById([screen.rootNode], id)),
       );
       // Keep the active-screen context valid; when the deleted screen was the
       // explicit selection, the neighbour inherits it so repeated Delete
       // walks through the screens (the exact flow in issue #138).
-      const wasContext = get().selectedScreenId === screenId;
+      const wasContext = editor().selectedScreenId === screenId;
       const neighbour = nextDoc.screens[Math.min(index, nextDoc.screens.length - 1)];
-      set({
-        ...pushSnapshot(nextDoc),
+      setEditor({
         selectedNodeIds: surviving,
         selectedNodeId: surviving[surviving.length - 1] ?? null,
         ...(wasContext ? { selectedScreenId: neighbour.id } : {}),
         screenDeleteNotice: null,
       });
+      set(pushSnapshot(nextDoc));
       return true;
-    },
-
-    clearScreenDeleteNotice: () => {
-      if (get().screenDeleteNotice !== null) set({ screenDeleteNotice: null });
     },
 
     updateNodeProps: (nodeId, props) => {
@@ -535,7 +446,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
       // node on a screen the user never touched (#137). When the id being
       // deleted is the current selection, its screen is known — scope the
       // search to exactly that screen.
-      const { selectedNodeId, selectedScreenId } = get();
+      const { selectedNodeId, selectedScreenId } = editor();
       const scopedScreenId =
         nodeId === selectedNodeId && selectedScreenId ? selectedScreenId : null;
       let removed = false;
@@ -555,18 +466,18 @@ export const useMockupStore = create<MockupState>((set, get) => {
       // both the document and the history untouched — pushing an identical
       // snapshot would turn the user's next undo into a visible no-op.
       if (!removed) return;
-      const nextState = pushSnapshot(nextDoc);
-      if (get().selectedNodeId === nodeId) {
-        (nextState as MockupState).selectedNodeId = null;
+      const selection: Partial<EditorState> = {};
+      if (selectedNodeId === nodeId) selection.selectedNodeId = null;
+      const { selectedNodeIds } = editor();
+      if (selectedNodeIds.includes(nodeId)) {
+        selection.selectedNodeIds = selectedNodeIds.filter((id) => id !== nodeId);
       }
-      if (get().selectedNodeIds.includes(nodeId)) {
-        nextState.selectedNodeIds = get().selectedNodeIds.filter((id) => id !== nodeId);
-      }
-      set(nextState);
+      if (Object.keys(selection).length) setEditor(selection);
+      set(pushSnapshot(nextDoc));
     },
 
     deleteSelectedNodes: () => {
-      const ids = get().selectedNodeIds;
+      const ids = editor().selectedNodeIds;
       if (ids.length === 0) return;
       let removed = 0;
       const nextDoc = produce(get().doc, (draft) => {
@@ -581,7 +492,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
       });
       if (removed === 0) return;
       // One snapshot for the whole batch; selection collapses to none.
-      set({ ...pushSnapshot(nextDoc), selectedNodeId: null, selectedNodeIds: [] });
+      setEditor({ selectedNodeId: null, selectedNodeIds: [] });
+      set(pushSnapshot(nextDoc));
     },
 
     undo: () => {
@@ -628,16 +540,16 @@ export const useMockupStore = create<MockupState>((set, get) => {
 
     evaluateCandidate: (fn) => {
       if (transactionDepth > 0) throw new Error('evaluateCandidate cannot run inside a transaction.');
-      const s = get();
-      const saved = {
-        doc: s.doc,
-        selectedNodeId: s.selectedNodeId,
-        selectedNodeIds: s.selectedNodeIds,
-        selectedScreenId: s.selectedScreenId,
-        screenSelected: s.screenSelected,
-        screenDeleteNotice: s.screenDeleteNotice,
+      const savedDoc = get().doc;
+      const e = editor();
+      const savedEditor = {
+        selectedNodeId: e.selectedNodeId,
+        selectedNodeIds: e.selectedNodeIds,
+        selectedScreenId: e.selectedScreenId,
+        screenSelected: e.screenSelected,
+        screenDeleteNotice: e.screenDeleteNotice,
         // addEdge flips this; a rejected proposal must not leave it changed.
-        showFlows: s.showFlows,
+        showFlows: e.showFlows,
       };
       transactionDepth += 1;
       try {
@@ -645,7 +557,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
         return get().doc;
       } finally {
         transactionDepth -= 1;
-        set(saved);
+        setEditor(savedEditor);
+        set({ doc: savedDoc });
       }
     },
 
@@ -653,11 +566,11 @@ export const useMockupStore = create<MockupState>((set, get) => {
       if (get().doc !== base) return false;
       if (candidate === base) return true;
       // Accepting new flow edges reveals flows, as a direct addEdge would.
-      set({ ...pushSnapshot(candidate), ...(candidate.edges.length > base.edges.length ? { showFlows: true } : {}) });
+      if (candidate.edges.length > base.edges.length) setEditor({ showFlows: true });
+      set(pushSnapshot(candidate));
       return true;
     },
 
-    setShowAddScreenModal: (show) => set({ showAddScreenModal: show }),
 
     setColorScheme: (scheme) => {
       if (get().doc.colorScheme === scheme) return;
@@ -717,7 +630,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
           break;
       }
       // Reselect the anchor so the red-to-green loop stays visible (§6).
-      if (d.nodeId) get().selectNode(d.nodeId, d.screenId);
+      if (d.nodeId) editor().selectNode(d.nodeId, d.screenId);
     },
 
     runExportCheck: () => {
@@ -742,8 +655,6 @@ export const useMockupStore = create<MockupState>((set, get) => {
 
     setLiveBlueprintState: (partial) => set(partial),
 
-    toggleShowFlows: () => set({ showFlows: !get().showFlows }),
-
     addEdge: (sourceScreenId, targetScreenId) => {
       if (sourceScreenId === targetScreenId) return;
       const duplicate = get().doc.edges.some(
@@ -754,7 +665,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
         draft.edges.push({ id: uid('edge'), sourceId: sourceScreenId, targetId: targetScreenId });
       });
       // Flow authoring implies the user wants to see the flows.
-      set({ ...pushSnapshot(nextDoc), showFlows: true });
+      setEditor({ showFlows: true });
+      set(pushSnapshot(nextDoc));
     },
 
     removeEdge: (edgeId) => {
@@ -800,12 +712,12 @@ export const useMockupStore = create<MockupState>((set, get) => {
       });
       if (removed === 0) return;
       // One snapshot for the whole cut; cut nodes leave the selection.
-      const remaining = get().selectedNodeIds.filter((id) => !copiedIds.includes(id));
-      set({
-        ...pushSnapshot(nextDoc),
+      const remaining = editor().selectedNodeIds.filter((id) => !copiedIds.includes(id));
+      setEditor({
         selectedNodeIds: remaining,
         selectedNodeId: remaining[remaining.length - 1] ?? null,
       });
+      set(pushSnapshot(nextDoc));
     },
 
     cutNode: (nodeId) => { get().cutNodes([nodeId]); },
@@ -872,7 +784,14 @@ export const useMockupStore = create<MockupState>((set, get) => {
   };
 });
 
-// Expose the store for Playwright debugging in dev builds only.
+// The editor's first active screen is the first screen of the starting document,
+// and it only selects screens the live document has.
+useEditorStore.setState({ selectedScreenId: useMockupStore.getState().doc.screens[0]?.id || null });
+setScreenLookup((screenId) =>
+  useMockupStore.getState().doc.screens.some((screen) => screen.id === screenId));
+
+// Expose the stores for Playwright debugging in dev builds only.
 if (import.meta.env.DEV && typeof window !== "undefined") {
   (window as unknown as Record<string, unknown>).__mockupStore = useMockupStore;
+  (window as unknown as Record<string, unknown>).__editorStore = useEditorStore;
 }

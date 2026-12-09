@@ -187,16 +187,17 @@ test.describe('Broadway reference captures', () => {
       localStorage.clear();
       // App-shipped artwork embedded by the preset generator.
       if (preset.sourceIcons) localStorage.setItem('protota_source_icons_v1', JSON.stringify(preset.sourceIcons));
-      const store = (window as unknown as {
+      const stores = window as unknown as {
         __mockupStore?: { setState: (state: Record<string, unknown>) => void };
-      }).__mockupStore;
-      if (!store) throw new Error('Protota renderer store is unavailable');
-      store.setState({
-        doc: preset.document,
+        __editorStore?: { setState: (state: Record<string, unknown>) => void };
+      };
+      if (!stores.__mockupStore || !stores.__editorStore) throw new Error('Protota renderer store is unavailable');
+      stores.__editorStore.setState({
         selectedScreenId: chosen.id,
         selectedNodeId: null,
         selectedNodeIds: [],
       });
+      stores.__mockupStore.setState({ doc: preset.document });
     }, { id: presetId, width: reference.width, height: reference.height, document: sourceDocument, screenId });
     // The comparison target is the application render surface.  Explicitly
     // switch off editor-only chrome that may otherwise be positioned above it.

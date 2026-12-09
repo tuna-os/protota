@@ -18,6 +18,7 @@ globalThis.localStorage = {
 } as Storage;
 
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 function makeDoc(): MockupDocument {
   return {
@@ -55,10 +56,10 @@ describe('addChildNode with insertion index', () => {
       doc,
       history: [doc],
       historyIndex: 0,
-      selectedNodeId: null,
       diagnosticsEnabled: false,
       diagnostics: [],
     });
+    useEditorStore.setState({ selectedNodeId: null });
   });
 
   it('inserts at the given index among existing children', () => {

@@ -22,6 +22,7 @@ globalThis.localStorage = {
 } as Storage;
 
 const { useMockupStore } = await import('../store/mockupStore');
+const { useEditorStore } = await import('../store/editorStore');
 
 function makeDoc(): MockupDocument {
   return {
@@ -49,7 +50,6 @@ beforeEach(() => {
     doc,
     history: [doc],
     historyIndex: 0,
-    selectedNodeId: null,
     diagnosticsEnabled: false,
     diagnostics: [],
     exportCheck: [],
@@ -57,6 +57,7 @@ beforeEach(() => {
     ignoredRules: [],
     ignoredInstances: [],
   });
+  useEditorStore.setState({ selectedNodeId: null });
 });
 
 describe('engine ordering and helpers', () => {
@@ -127,7 +128,7 @@ describe('store integration', () => {
     useMockupStore.getState().applyQuickFix(diagnostic);
     let state = useMockupStore.getState();
     expect(state.diagnostics).toHaveLength(0);
-    expect(state.selectedNodeId).toBe('content');
+    expect(useEditorStore.getState().selectedNodeId).toBe('content');
 
     state.undo();
     state = useMockupStore.getState();

@@ -31,7 +31,7 @@ async function nodeIdByType(page: Page, type: string): Promise<string> {
 const selectedIds = (page: Page) =>
   page.evaluate(() => {
     interface StoreShape { getState: () => { selectedNodeIds: string[] } }
-    return (window as unknown as { __mockupStore: StoreShape }).__mockupStore.getState().selectedNodeIds;
+    return (window as unknown as { __editorStore: StoreShape }).__editorStore.getState().selectedNodeIds;
   });
 
 const historyIndex = (page: Page) =>
@@ -293,7 +293,7 @@ test.describe('forest clipboard (ADR 0001 Part 3)', () => {
     // Select the box through the store: a center click would land on a child.
     await page.evaluate((id) => {
       interface StoreShape { getState: () => { selectNode: (nodeId: string) => void } }
-      (window as unknown as { __mockupStore: StoreShape }).__mockupStore.getState().selectNode(id);
+      (window as unknown as { __editorStore: StoreShape }).__editorStore.getState().selectNode(id);
     }, boxId);
     await page.keyboard.press('Control+v');
     const pasted = await selectedIds(page);

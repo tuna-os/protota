@@ -116,7 +116,9 @@ test.describe('Touch pan/zoom and small-viewport fit', () => {
     );
     // Midpoint moved by (-60, +80); the translation follows it 1:1.
     await expect.poll(async () => (await surfaceMatrix(page)).x - before.x).toBeLessThan(-40);
-    const after = await surfaceMatrix(page);
+    // Read the settled transform: the surface animates, so one read can catch
+    // an interpolated scale.
+    const after = await settledMatrix(page);
     expect(after.y - before.y).toBeGreaterThan(40);
     expect(after.scale).toBeCloseTo(before.scale, 2);
     // The gesture is a pan, not a marquee and not a reparent drag.

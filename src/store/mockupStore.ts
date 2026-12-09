@@ -25,12 +25,14 @@ import {
   initialDocument,
   createRootNode,
 } from './templates';
+import {
+  copyForestCommand,
+  cutForestCommand,
+  duplicateForestCommand,
+  pasteForestCommand,
+} from './clipboardCommands';
 export {
   findParentOf,
-  placeTreeAt,
-  withFreshIds,
-} from './treeOps';
-import {
   placeTreeAt,
   withFreshIds,
 } from './treeOps';
@@ -441,93 +443,41 @@ export const useMockupStore = create<MockupState>((set, get) => {
     clipboard: [],
 
     copyNodes: (nodeIds) => {
-      const { doc } = get();
-      // Selection order is paste order; a selected container swallows its
-      // selected descendants (same shallowest rule as align and drag).
-      const kept = filterShallowest(nodeIds, doc.screens);
-      const trees: AdwNode[] = [];
-      for (const id of kept) {
-        for (const screen of doc.screens) {
-          const found = findNodeById([screen.rootNode], id);
-          if (found) { trees.push(JSON.parse(JSON.stringify(found))); break; }
-        }
-      }
+      const { trees, copiedIds } = copyForestCommand(get().doc, nodeIds);
       if (trees.length === 0) return [];
       set({ clipboard: trees });
-      return trees.map((tree) => tree.id);
+      return copiedIds;
     },
 
     copyNode: (nodeId) => { get().copyNodes([nodeId]); },
 
     cutNodes: (nodeIds) => {
-      const copiedIds = get().copyNodes(nodeIds);
-      if (copiedIds.length === 0) return;
-      let removed = 0;
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const nodeId of copiedIds) {
-          for (const screen of draft.screens) {
-            if (screen.rootNode.id === nodeId) continue; // roots are anchors
-            const loc = findNodeLocation(screen.rootNode, nodeId);
-            if (loc) { loc.parentChildren.splice(loc.index, 1); removed += 1; break; }
-          }
-        }
-      });
-      if (removed === 0) return;
+      const cut = cutForestCommand(get().doc, nodeIds);
+      if (cut.trees.length === 0) return;
+      set({ clipboard: cut.trees });
+      if (cut.deletedIds.length === 0) return;
       // One snapshot for the whole cut; cut nodes leave the selection.
-      const remaining = editor().selectedNodeIds.filter((id) => !copiedIds.includes(id));
+      const remaining = editor().selectedNodeIds.filter((id) => !cut.copiedIds.includes(id));
       setEditor({
         selectedNodeIds: remaining,
         selectedNodeId: remaining[remaining.length - 1] ?? null,
       });
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(cut.doc));
     },
 
     cutNode: (nodeId) => { get().cutNodes([nodeId]); },
 
     pasteNodes: (targetId) => {
-      const pastedIds: string[] = [];
-      const skipped: AdwNodeType[] = [];
-      const clipboard = get().clipboard;
-      if (clipboard.length === 0) return { pastedIds, skipped };
-      const copies = clipboard.map(withFreshIds);
-      const nextDoc = produce(get().doc, (draft) => {
-        let besideOffset = 0;
-        for (const copy of copies) {
-          const landed = placeTreeAt(draft.screens, targetId, copy, besideOffset);
-          if (landed === null) { skipped.push(copy.type); continue; }
-          if (landed === 'beside') besideOffset += 1;
-          pastedIds.push(copy.id);
-        }
-      });
-      if (pastedIds.length === 0) return { pastedIds, skipped };
-      set(pushSnapshot(nextDoc));
+      const { doc: nextDoc, pastedIds, skipped } =
+        pasteForestCommand(get().doc, get().clipboard, targetId);
+      if (pastedIds.length > 0) set(pushSnapshot(nextDoc));
       return { pastedIds, skipped };
     },
 
     pasteNode: (targetId) => get().pasteNodes(targetId).pastedIds[0] ?? null,
 
     duplicateNodes: (nodeIds) => {
-      const { doc } = get();
-      const kept = filterShallowest(nodeIds, doc.screens);
-      const copies: Array<{ sourceId: string; copy: AdwNode }> = [];
-      for (const id of kept) {
-        for (const screen of doc.screens) {
-          const found = findNodeById([screen.rootNode], id);
-          if (found) {
-            copies.push({ sourceId: id, copy: withFreshIds(JSON.parse(JSON.stringify(found))) });
-            break;
-          }
-        }
-      }
-      if (copies.length === 0) return [];
-      const createdIds: string[] = [];
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const { sourceId, copy } of copies) {
-          // Each duplicate lands relative to its OWN original (into it when
-          // legal, else beside it) — never batched into one target.
-          if (placeTreeAt(draft.screens, sourceId, copy, 0)) createdIds.push(copy.id);
-        }
-      });
+      const { doc: nextDoc, createdIds } = duplicateForestCommand(get().doc, nodeIds);
       if (createdIds.length === 0) return [];
       set(pushSnapshot(nextDoc));
       return createdIds;

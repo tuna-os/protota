@@ -31,14 +31,14 @@ The evaluation is done when it answers, in a note or ADR under `docs/adr/`:
 2. Can the renderer read those values from a pinned upstream snapshot without
    a new runtime dependency? (Protota stays a pure browser app; see
    [CONTEXT.md](../CONTEXT.md).)
-3. Go or no-go: consume tokens in Q1, or keep the snapshot as a reading
-   reference only.
+3. Go or no-go: consume tokens in Q1, or keep the snapshot as a
+   reference document only.
 
-Success criterion for a "go": at least one token set drives rendering and the
-unit conformance suite (`npm run test:unit`) still passes unchanged.
+Success criterion for a "go": at least one token set controls how the renderer draws, and the unit
+conformance suite (`npm run test:unit`) still passes unchanged.
 
 ## Owner and date
 
-Owner: protota maintainers (a named person is still to be assigned in
+Owner: protota maintainers (the maintainers must still name a person in
 `ROADMAP.md`). Target: end of Q4. Both are proposals until a maintainer
 confirms them.

@@ -27,6 +27,7 @@ globalThis.localStorage = {
 
 const { useMockupStore } = await import('../store/mockupStore');
 const { useEditorStore } = await import('../store/editorStore');
+const { useDiagnosticsStore } = await import('../store/diagnosticsStore');
 
 /**
  * Two screens with IDENTICAL trees — the shape every multi-screen preset
@@ -75,9 +76,8 @@ describe('deleteNode (#137)', () => {
       doc,
       history: [doc],
       historyIndex: 0,
-      diagnosticsEnabled: false,
-      diagnostics: [],
     });
+    useDiagnosticsStore.setState({ diagnosticsEnabled: false, diagnostics: [] });
     useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1' });
   });
 

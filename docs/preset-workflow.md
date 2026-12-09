@@ -161,7 +161,7 @@ gtk4-devel, libadwaita-devel, and gtksourceview5-devel installed:
 node scripts/extract-gtk-properties.mjs > src/data/gtkProperties.ts
 ```
 
-CI (`.github/workflows/gtk-properties-freshness.yml`) regenerates this in a
+CI (`.github/workflows/generated-artifacts-freshness.yml`) regenerates this in a
 `fedora:43` container on every PR touching either file and fails on any diff,
 so the committed table can't silently drift from what the generator produces.
 

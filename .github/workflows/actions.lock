@@ -27,6 +27,9 @@ workflows:
     '.github/workflows/generated-artifacts-freshness.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
+    '.github/workflows/npm-audit.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-node@v7.2.0'
     '.github/workflows/ste.yml': []
 dependencies:
     'actions/checkout@v7.0.1':

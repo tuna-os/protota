@@ -3,19 +3,15 @@ import { produce } from 'immer';
 import type { MockupDocument, AdwNode, AdwNodeType, Screen } from '../types/mockup';
 import type { ScreenTemplateType } from '../types/mockup';
 import { SCREEN_DEFAULTS, assertScreenTemplateType } from '../types/mockup';
-import type { Diagnostic, DiagnosticTier, QuickFix } from '../diagnostics/types';
-import { instanceKey } from '../diagnostics/types';
-import { runDiagnostics } from '../diagnostics/engine';
-import { runRoundTripCheck } from '../diagnostics/blueprintSource';
+import type { Diagnostic, QuickFix } from '../diagnostics/types';
 import { findNodeLocation, findNodeById } from '../utils/treeHelpers';
 import * as nodeCommands from './nodeCommands';
 import { filterShallowest } from '../utils/selection';
 import { setScreenLookup, useEditorStore, type EditorState } from './editorStore';
+import { useDiagnosticsStore } from './diagnosticsStore';
 import {
-  loadIgnores,
   loadPersistedDocument,
   persistDocumentSource,
-  saveIgnores,
 } from './persistence';
 export { persistDocumentSource } from './persistence';
 export {
@@ -53,28 +49,6 @@ interface MockupState {
   doc: MockupDocument;
   history: MockupDocument[];
   historyIndex: number;
-  /** Diagnostics (#95) — renames lintEnabled/violations/toggleLint. */
-  diagnosticsEnabled: boolean;
-  diagnostics: Diagnostic[];
-  /** BLP-E001 round-trip results, refreshed at export and cleared on edit. */
-  exportCheck: Diagnostic[];
-  /**
-   * Live Blueprint syntax tier (BLP-L001, ADR 0001 Part 3 item 2): opt-in
-   * per session — enabling it lazily loads a ~14 MB Pyodide runtime in a
-   * worker, so it must never default on. Results come from
-   * useLiveBlueprint, which only runs while the Diagnostics panel exists.
-   */
-  liveBlueprintEnabled: boolean;
-  liveBlueprintStatus: 'off' | 'loading' | 'ready' | 'error';
-  liveBlueprintError: string | null;
-  liveBlueprintDiagnostics: Diagnostic[];
-  /** Panel tier chips; filtering happens at selection time, not in the engine. */
-  tierFilters: Record<DiagnosticTier, boolean>;
-  /** Rule ids disabled globally (persisted). */
-  ignoredRules: string[];
-  /** `${ruleId}:${nodeId}` dismissals (persisted). */
-  ignoredInstances: string[];
-
   /**
    * Delete a whole screen — nodes, its flow edges, everything — in ONE undo
    * snapshot. Screens have no stored x/y: the canvas lays them out as a
@@ -143,21 +117,8 @@ interface MockupState {
   commitCandidate: (base: MockupDocument, candidate: MockupDocument) => boolean;
   /** Direct theme picker (mobile overflow menu's 3-circle switcher). */
   setColorScheme: (scheme: MockupDocument['colorScheme']) => void;
-  toggleDiagnostics: () => void;
-  setTierFilter: (tier: DiagnosticTier, on: boolean) => void;
-  ignoreRule: (ruleId: string) => void;
-  ignoreInstance: (ruleId: string, nodeId: string) => void;
-  /** Re-enable all rules and un-dismiss all instances. */
-  clearIgnores: () => void;
   /** Apply a machine fix expressed as data over existing mutations (§6). */
   applyQuickFix: (d: Diagnostic) => void;
-  /** Export round-trip check (BLP-E001); returns the diagnostics it stored. */
-  runExportCheck: () => Diagnostic[];
-  /** Opt in/out of the live browser syntax check (BLP-L001). */
-  toggleLiveBlueprint: () => void;
-  /** Status/result updates from the useLiveBlueprint driver. */
-  setLiveBlueprintState: (partial: Partial<Pick<MockupState,
-    'liveBlueprintStatus' | 'liveBlueprintError' | 'liveBlueprintDiagnostics'>>) => void;
   /** Connect two screens with a navigation flow edge (#11). */
   addEdge: (sourceScreenId: string, targetScreenId: string) => void;
   removeEdge: (edgeId: string) => void;
@@ -220,11 +181,9 @@ export const useMockupStore = create<MockupState>((set, get) => {
     if (newHistory.length >= MAX_HISTORY) newHistory.shift();
     newHistory.push(newDoc);
     const result: Partial<MockupState> = { doc: newDoc, history: newHistory, historyIndex: newHistory.length - 1 };
-    if (get().diagnosticsEnabled) {
-      result.diagnostics = runDiagnostics(newDoc);
-    }
+    useDiagnosticsStore.getState().relint(newDoc);
     // Round-trip results describe the document as it was at export time.
-    if (get().exportCheck.length) result.exportCheck = [];
+    useDiagnosticsStore.getState().clearExportCheck();
     return result;
   };
 
@@ -232,15 +191,6 @@ export const useMockupStore = create<MockupState>((set, get) => {
     doc: startDoc,
     history: [startDoc],
     historyIndex: 0,
-    diagnosticsEnabled: true,
-    diagnostics: runDiagnostics(startDoc),
-    exportCheck: [],
-    liveBlueprintEnabled: false,
-    liveBlueprintStatus: 'off',
-    liveBlueprintError: null,
-    liveBlueprintDiagnostics: [],
-    tierFilters: { error: true, warning: true, suggestion: true },
-    ...(() => { const ignores = loadIgnores(); return { ignoredRules: ignores.rules, ignoredInstances: ignores.instances }; })(),
 
     deleteScreen: (screenId) => {
       const { doc } = get();
@@ -372,11 +322,9 @@ export const useMockupStore = create<MockupState>((set, get) => {
         const newIndex = historyIndex - 1;
         const prevDoc = history[newIndex];
         persistDocumentSource(prevDoc);
-        set({
-          doc: prevDoc, historyIndex: newIndex,
-          // The report must describe the document now on screen.
-          ...(get().diagnosticsEnabled ? { diagnostics: runDiagnostics(prevDoc) } : {}),
-        });
+        set({ doc: prevDoc, historyIndex: newIndex });
+        // The report must describe the document now on screen.
+        useDiagnosticsStore.getState().relint(prevDoc);
       }
     },
 
@@ -386,10 +334,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
         const newIndex = historyIndex + 1;
         const nextDoc = history[newIndex];
         persistDocumentSource(nextDoc);
-        set({
-          doc: nextDoc, historyIndex: newIndex,
-          ...(get().diagnosticsEnabled ? { diagnostics: runDiagnostics(nextDoc) } : {}),
-        });
+        set({ doc: nextDoc, historyIndex: newIndex });
+        useDiagnosticsStore.getState().relint(nextDoc);
       }
     },
 
@@ -450,38 +396,6 @@ export const useMockupStore = create<MockupState>((set, get) => {
       set(pushSnapshot(next));
     },
 
-    toggleDiagnostics: () => {
-      const nextEnabled = !get().diagnosticsEnabled;
-      set({
-        diagnosticsEnabled: nextEnabled,
-        diagnostics: nextEnabled ? runDiagnostics(get().doc) : [],
-        // Live results describe the panel that is going away; drop them so
-        // the badge never counts stale BLP-L001s. Opt-in survives (the
-        // worker stays warm and resumes when diagnostics come back).
-        ...(nextEnabled ? {} : { exportCheck: [], liveBlueprintDiagnostics: [], liveBlueprintStatus: 'off' as const }),
-      });
-    },
-
-    setTierFilter: (tier, on) =>
-      set({ tierFilters: { ...get().tierFilters, [tier]: on } }),
-
-    ignoreRule: (ruleId) => {
-      const ignoredRules = [...new Set([...get().ignoredRules, ruleId])];
-      saveIgnores({ rules: ignoredRules, instances: get().ignoredInstances });
-      set({ ignoredRules });
-    },
-
-    ignoreInstance: (ruleId, nodeId) => {
-      const ignoredInstances = [...new Set([...get().ignoredInstances, instanceKey(ruleId, nodeId)])];
-      saveIgnores({ rules: get().ignoredRules, instances: ignoredInstances });
-      set({ ignoredInstances });
-    },
-
-    clearIgnores: () => {
-      saveIgnores({ rules: [], instances: [] });
-      set({ ignoredRules: [], ignoredInstances: [] });
-    },
-
     applyQuickFix: (d) => {
       const fix: QuickFix | undefined = d.quickFix;
       if (!fix) return;
@@ -502,28 +416,6 @@ export const useMockupStore = create<MockupState>((set, get) => {
       // Reselect the anchor so the red-to-green loop stays visible (§6).
       if (d.nodeId) editor().selectNode(d.nodeId, d.screenId);
     },
-
-    runExportCheck: () => {
-      const exportCheck = runRoundTripCheck(get().doc);
-      set({ exportCheck });
-      return exportCheck;
-    },
-
-    toggleLiveBlueprint: () => {
-      const liveBlueprintEnabled = !get().liveBlueprintEnabled;
-      // The worker itself survives a toggle (liveBlueprintClient singleton),
-      // so re-enabling never re-downloads the runtime.
-      set(liveBlueprintEnabled
-        ? { liveBlueprintEnabled }
-        : {
-            liveBlueprintEnabled,
-            liveBlueprintStatus: 'off',
-            liveBlueprintError: null,
-            liveBlueprintDiagnostics: [],
-          });
-    },
-
-    setLiveBlueprintState: (partial) => set(partial),
 
     addEdge: (sourceScreenId, targetScreenId) => {
       if (sourceScreenId === targetScreenId) return;
@@ -656,6 +548,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
 
 // The editor's first active screen is the first screen of the starting document,
 // and it only selects screens the live document has.
+useDiagnosticsStore.getState().relint(useMockupStore.getState().doc);
 useEditorStore.setState({ selectedScreenId: useMockupStore.getState().doc.screens[0]?.id || null });
 setScreenLookup((screenId) =>
   useMockupStore.getState().doc.screens.some((screen) => screen.id === screenId));
@@ -664,4 +557,5 @@ setScreenLookup((screenId) =>
 if (import.meta.env.DEV && typeof window !== "undefined") {
   (window as unknown as Record<string, unknown>).__mockupStore = useMockupStore;
   (window as unknown as Record<string, unknown>).__editorStore = useEditorStore;
+  (window as unknown as Record<string, unknown>).__diagnosticsStore = useDiagnosticsStore;
 }

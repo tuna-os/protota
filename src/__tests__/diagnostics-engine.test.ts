@@ -23,6 +23,7 @@ globalThis.localStorage = {
 
 const { useMockupStore } = await import('../store/mockupStore');
 const { useEditorStore } = await import('../store/editorStore');
+const { useDiagnosticsStore } = await import('../store/diagnosticsStore');
 
 function makeDoc(): MockupDocument {
   return {
@@ -50,6 +51,8 @@ beforeEach(() => {
     doc,
     history: [doc],
     historyIndex: 0,
+  });
+  useDiagnosticsStore.setState({
     diagnosticsEnabled: false,
     diagnostics: [],
     exportCheck: [],
@@ -106,62 +109,89 @@ describe('engine ordering and helpers', () => {
 });
 
 describe('store integration', () => {
+  const toggle = () => useDiagnosticsStore.getState().toggleDiagnostics(useMockupStore.getState().doc);
+
   it('toggleDiagnostics runs the engine; edits re-lint while enabled', () => {
-    useMockupStore.getState().toggleDiagnostics();
-    let state = useMockupStore.getState();
+    toggle();
+    let state = useDiagnosticsStore.getState();
     expect(state.diagnosticsEnabled).toBe(true);
     expect(state.diagnostics.map((d) => d.ruleId)).toEqual(['HIG-W001']);
 
-    state.updateNodeProps('content', { spacing: 12 });
-    state = useMockupStore.getState();
+    useMockupStore.getState().updateNodeProps('content', { spacing: 12 });
+    state = useDiagnosticsStore.getState();
     expect(state.diagnostics).toHaveLength(0);
 
-    state.toggleDiagnostics();
-    expect(useMockupStore.getState().diagnostics).toHaveLength(0);
+    toggle();
+    expect(useDiagnosticsStore.getState().diagnostics).toHaveLength(0);
   });
 
   it('applyQuickFix rides updateNodeProps: the card clears and one undo restores', () => {
-    useMockupStore.getState().toggleDiagnostics();
-    const diagnostic = useMockupStore.getState().diagnostics[0];
+    toggle();
+    const diagnostic = useDiagnosticsStore.getState().diagnostics[0];
     expect(diagnostic.quickFix).toMatchObject({ kind: 'set-props', props: { spacing: 12 } });
 
     useMockupStore.getState().applyQuickFix(diagnostic);
-    let state = useMockupStore.getState();
-    expect(state.diagnostics).toHaveLength(0);
+    expect(useDiagnosticsStore.getState().diagnostics).toHaveLength(0);
     expect(useEditorStore.getState().selectedNodeId).toBe('content');
 
-    state.undo();
-    state = useMockupStore.getState();
-    const box = state.doc.screens[0].rootNode.children!.find((n: AdwNode) => n.id === 'content');
+    useMockupStore.getState().undo();
+    const box = useMockupStore.getState().doc.screens[0].rootNode.children!.find((n: AdwNode) => n.id === 'content');
     expect(box?.spacing).toBe(13);
     // Undo re-lints so the report matches the document on screen.
-    expect(state.diagnostics.map((d) => d.ruleId)).toEqual(['HIG-W001']);
+    expect(useDiagnosticsStore.getState().diagnostics.map((d) => d.ruleId)).toEqual(['HIG-W001']);
   });
 
   it('the HIG-E001 quick fix rides updateScreenProps', () => {
     useMockupStore.getState().updateScreenProps('s1', { width: 320 });
-    useMockupStore.getState().toggleDiagnostics();
-    const e001 = useMockupStore.getState().diagnostics.find((d) => d.ruleId === 'HIG-E001');
+    toggle();
+    const e001 = useDiagnosticsStore.getState().diagnostics.find((d) => d.ruleId === 'HIG-E001');
     expect(e001).toBeDefined();
     useMockupStore.getState().applyQuickFix(e001!);
     expect(useMockupStore.getState().doc.screens[0].width).toBe(360);
-    expect(useMockupStore.getState().diagnostics.some((d) => d.ruleId === 'HIG-E001')).toBe(false);
+    expect(useDiagnosticsStore.getState().diagnostics.some((d) => d.ruleId === 'HIG-E001')).toBe(false);
   });
 
   it('ignores persist to localStorage and clearIgnores resets them', () => {
-    useMockupStore.getState().ignoreRule('HIG-W001');
-    useMockupStore.getState().ignoreInstance('HIG-S002', 'node-9');
+    useDiagnosticsStore.getState().ignoreRule('HIG-W001');
+    useDiagnosticsStore.getState().ignoreInstance('HIG-S002', 'node-9');
     const persisted = JSON.parse(backing.get('protota_diagnostics_ignores_v1')!);
     expect(persisted).toEqual({ rules: ['HIG-W001'], instances: ['HIG-S002:node-9'] });
 
-    useMockupStore.getState().clearIgnores();
-    expect(useMockupStore.getState().ignoredRules).toEqual([]);
+    useDiagnosticsStore.getState().clearIgnores();
+    expect(useDiagnosticsStore.getState().ignoredRules).toEqual([]);
     expect(JSON.parse(backing.get('protota_diagnostics_ignores_v1')!)).toEqual({ rules: [], instances: [] });
   });
 
   it('runExportCheck round-trips a standard document cleanly', () => {
-    const results = useMockupStore.getState().runExportCheck();
+    const results = useDiagnosticsStore.getState().runExportCheck(useMockupStore.getState().doc);
     expect(results).toEqual([]);
-    expect(useMockupStore.getState().exportCheck).toEqual([]);
+    expect(useDiagnosticsStore.getState().exportCheck).toEqual([]);
+  });
+
+  it('undo and redo re-lint; clearing the report leaves the document and history alone', () => {
+    toggle();
+    const store = useMockupStore.getState();
+    store.updateNodeProps('content', { spacing: 12 });
+    const before = useMockupStore.getState();
+    useDiagnosticsStore.setState({ diagnostics: [], tierFilters: { error: false, warning: false, suggestion: false } });
+    const after = useMockupStore.getState();
+    expect(after.doc).toBe(before.doc);
+    expect(after.history).toBe(before.history);
+    expect(after.historyIndex).toBe(before.historyIndex);
+
+    useMockupStore.getState().undo();
+    expect(useDiagnosticsStore.getState().diagnostics.map((d) => d.ruleId)).toEqual(['HIG-W001']);
+    useMockupStore.getState().redo();
+    expect(useDiagnosticsStore.getState().diagnostics).toHaveLength(0);
+  });
+
+  it('an edit clears the export check but undo does not', () => {
+    const stale = { ruleId: 'BLP-E001', tier: 'warning', screenId: 's1', message: 'x' } as unknown as Diagnostic;
+    useDiagnosticsStore.setState({ exportCheck: [stale] });
+    useMockupStore.getState().updateNodeProps('content', { spacing: 12 });
+    expect(useDiagnosticsStore.getState().exportCheck).toEqual([]);
+    useDiagnosticsStore.setState({ exportCheck: [stale] });
+    useMockupStore.getState().undo();
+    expect(useDiagnosticsStore.getState().exportCheck).toEqual([stale]);
   });
 });

@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, useEffectEvent } from 'react';
 import type { AdwNode } from '../types/mockup';
 import { useMockupStore } from '../store/mockupStore';
+import { useDiagnosticsStore } from '../store/diagnosticsStore';
 import { useEditorStore } from '../store/editorStore';
 import { usePreferencesStore } from '../store/preferencesStore';
 import { ensureAdwIcon } from '../utils/adwIcons';
@@ -119,9 +120,10 @@ export const AdwaitaRenderer: React.FC<Props> = ({
   if (patch) node = { ...node, ...patch };
   // The screen root resolves which header bar owns the window controls.
   const primaryHeaderBar = primaryHeaderBarId ?? (screenWidth ? findPrimaryHeaderBarId(node) : undefined);
+  const doc = useMockupStore((s) => s.doc);
   const {
-    doc, diagnosticsEnabled, diagnostics, tierFilters, ignoredRules, ignoredInstances,
-  } = useMockupStore();
+    diagnosticsEnabled, diagnostics, tierFilters, ignoredRules, ignoredInstances,
+  } = useDiagnosticsStore();
   const { selectedNodeId, selectedNodeIds, selectNode, toggleNodeSelection } = useEditorStore();
   const windowButtons = usePreferencesStore((s) => s.windowButtons);
   // Interactive preview (prototype mode): non-null inside the full-screen

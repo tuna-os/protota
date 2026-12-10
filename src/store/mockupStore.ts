@@ -4,9 +4,8 @@ import type { MockupDocument, AdwNode, AdwNodeType, Screen } from '../types/mock
 import type { ScreenTemplateType } from '../types/mockup';
 import { SCREEN_DEFAULTS, assertScreenTemplateType } from '../types/mockup';
 import type { Diagnostic, QuickFix } from '../diagnostics/types';
-import { findNodeLocation, findNodeById } from '../utils/treeHelpers';
+import { findNodeById } from '../utils/treeHelpers';
 import * as nodeCommands from './nodeCommands';
-import { filterShallowest } from '../utils/selection';
 import { setScreenLookup, useEditorStore, type EditorState } from './editorStore';
 import { useDiagnosticsStore } from './diagnosticsStore';
 import {

@@ -7,6 +7,13 @@ import type { Diagnostic, QuickFix } from '../diagnostics/types';
 import { findNodeLocation, findNodeById } from '../utils/treeHelpers';
 import * as nodeCommands from './nodeCommands';
 import { filterShallowest } from '../utils/selection';
+import {
+  commitSnapshot,
+  createTransactionScope,
+  initialHistory,
+  stepHistory,
+  type HistoryState,
+} from './documentHistory';
 import { setScreenLookup, useEditorStore, type EditorState } from './editorStore';
 import { useDiagnosticsStore } from './diagnosticsStore';
 import {
@@ -35,7 +42,6 @@ import {
   withFreshIds,
 } from './treeOps';
 
-const MAX_HISTORY = 50;
 
 /**
  * Selection and canvas chrome live in the EditorStore (#360). Document
@@ -168,29 +174,30 @@ export const useMockupStore = create<MockupState>((set, get) => {
   const saved = loadPersistedDocument();
   const startDoc: MockupDocument = saved || initialDocument;
 
-  /** >0 while runInTransaction runs: per-mutation snapshots are suspended. */
-  let transactionDepth = 0;
+  const transactions = createTransactionScope();
 
   const pushSnapshot = (newDoc: MockupDocument): Partial<MockupState> => {
     // Inside a transaction the document advances but history, persistence,
     // and diagnostics wait for the single commit snapshot.
-    if (transactionDepth > 0) return { doc: newDoc };
+    if (transactions.active) return { doc: newDoc };
     persistDocumentSource(newDoc);
-    const { history, historyIndex } = get();
-    const newHistory = history.slice(0, historyIndex + 1);
-    if (newHistory.length >= MAX_HISTORY) newHistory.shift();
-    newHistory.push(newDoc);
-    const result: Partial<MockupState> = { doc: newDoc, history: newHistory, historyIndex: newHistory.length - 1 };
+    const result: Partial<MockupState> = { doc: newDoc, ...commitSnapshot(get(), newDoc) };
     useDiagnosticsStore.getState().relint(newDoc);
     // Round-trip results describe the document as it was at export time.
     useDiagnosticsStore.getState().clearExportCheck();
     return result;
   };
 
+  const stepTo = ({ doc, historyIndex }: HistoryState & { doc: MockupDocument }) => {
+    persistDocumentSource(doc);
+    set({ doc, historyIndex });
+    // The report must describe the document now on screen.
+    useDiagnosticsStore.getState().relint(doc);
+  };
+
   return {
     doc: startDoc,
-    history: [startDoc],
-    historyIndex: 0,
+    ...initialHistory(startDoc),
 
     deleteScreen: (screenId) => {
       const { doc } = get();
@@ -317,45 +324,21 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     undo: () => {
-      const { historyIndex, history } = get();
-      if (historyIndex > 0) {
-        const newIndex = historyIndex - 1;
-        const prevDoc = history[newIndex];
-        persistDocumentSource(prevDoc);
-        set({ doc: prevDoc, historyIndex: newIndex });
-        // The report must describe the document now on screen.
-        useDiagnosticsStore.getState().relint(prevDoc);
-      }
+      const step = stepHistory(get(), -1);
+      if (step) stepTo(step);
     },
 
     redo: () => {
-      const { historyIndex, history } = get();
-      if (historyIndex < history.length - 1) {
-        const newIndex = historyIndex + 1;
-        const nextDoc = history[newIndex];
-        persistDocumentSource(nextDoc);
-        set({ doc: nextDoc, historyIndex: newIndex });
-        useDiagnosticsStore.getState().relint(nextDoc);
-      }
+      const step = stepHistory(get(), 1);
+      if (step) stepTo(step);
     },
 
     runInTransaction: (fn) => {
-      if (transactionDepth > 0) { fn(); return; } // nested: inline no-op
-      transactionDepth += 1;
-      const before = get().doc;
-      try {
-        fn();
-      } finally {
-        transactionDepth -= 1;
-        const after = get().doc;
-        // An empty transaction pushes nothing; a productive one pushes the
-        // accumulated document as exactly one history entry.
-        if (after !== before) set(pushSnapshot(after));
-      }
+      transactions.run(fn, () => get().doc, (after) => set(pushSnapshot(after)));
     },
 
     evaluateCandidate: (fn) => {
-      if (transactionDepth > 0) throw new Error('evaluateCandidate cannot run inside a transaction.');
+      if (transactions.active) throw new Error('evaluateCandidate cannot run inside a transaction.');
       const savedDoc = get().doc;
       const e = editor();
       const savedEditor = {
@@ -367,12 +350,12 @@ export const useMockupStore = create<MockupState>((set, get) => {
         // addEdge flips this; a rejected proposal must not leave it changed.
         showFlows: e.showFlows,
       };
-      transactionDepth += 1;
       try {
-        fn();
-        return get().doc;
+        return transactions.suspend(() => {
+          fn();
+          return get().doc;
+        });
       } finally {
-        transactionDepth -= 1;
         setEditor(savedEditor);
         set({ doc: savedDoc });
       }

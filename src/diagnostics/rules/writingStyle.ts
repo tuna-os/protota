@@ -21,6 +21,16 @@ function headerCase(text: string): string {
   return text.split(/\s+/).map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
 }
 
+/**
+ * The title without the periods it ends with. An index walk: the pattern
+ * `/\.+$/` read each run of periods again from every period in it.
+ */
+function withoutTrailingPeriods(title: string): string {
+  let end = title.length;
+  while (end > 0 && title[end - 1] === '.') end--;
+  return title.slice(0, end);
+}
+
 export const writingStyleRules: HigRule[] = [
   {
     id: 'HIG-S001',
@@ -85,7 +95,7 @@ export const writingStyleRules: HigRule[] = [
       if (title.slice(0, -1).includes('. ')) return null;
       return report(node, ctx,
         `"${title}" — labels and headings shouldn’t end with a period`,
-        { kind: 'set-props', nodeId: node.id, props: { title: title.replace(/\.+$/, '') }, label: 'Remove trailing period' });
+        { kind: 'set-props', nodeId: node.id, props: { title: withoutTrailingPeriods(title) }, label: 'Remove trailing period' });
     },
   },
   {

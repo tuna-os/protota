@@ -5,6 +5,10 @@
  * the files cost after that: references that multiply per nesting level, and
  * scans that used to search the rest of a file again from every unclosed tag
  * or every name in a C source.
+ *
+ * The import keeps label and title text as it is. The renderer, the
+ * diagnostics rules and the code export read that text again, so the same
+ * bound holds for them.
  */
 import { describe, expect, it } from 'vitest';
 import { appBundleManifest, discoverAppSources } from '../utils/appDiscovery';
@@ -17,6 +21,9 @@ import {
   type BlueprintSourceFile,
 } from '../utils/blueprintImport';
 import { extractCFacts } from '../utils/clang';
+import { generatePythonBindings } from '../utils/codeGenerator';
+import { plainText } from '../utils/plainText';
+import { runHigRules } from '../diagnostics/engine';
 import type { MockupDocument, AdwNode } from '../types/mockup';
 
 const FAN = 10;
@@ -117,6 +124,22 @@ const inInit = (body: string): string => `${C_CLASS}static void a_init (A *self)
 const cClasses = (count: number): string =>
   Array.from({ length: count }, (_, index) => `G_DEFINE_TYPE (A${index}, a${index}, GTK_TYPE_BOX);\n`).join('');
 
+/** A document with one window that holds one button; both titles are free. */
+const titled = (documentTitle: string, buttonTitle: string): MockupDocument => ({
+  id: 'doc',
+  title: documentTitle,
+  edges: [],
+  colorScheme: 'auto',
+  screens: [{
+    id: 'screen',
+    title: 'Screen',
+    type: 'standard',
+    width: 900,
+    height: 650,
+    rootNode: { id: 'window', type: 'window', children: [{ id: 'button', type: 'button', title: buttonTitle }] },
+  }],
+});
+
 describe('import scan time', () => {
   // On these inputs the old scans took 5 s or more and grew with the square
   // of the size; the linear ones take from a few milliseconds to a tenth of
@@ -148,6 +171,9 @@ describe('import scan time', () => {
     ['C: a long word before a call', () => extractCFacts(inInit(`${'a'.repeat(200_000)} (g ());`))],
     ['C: a call name of _set_ repeated', () => extractCFacts(inInit(`a${'_set_a'.repeat(70_000)}Z (x, 1);`))],
     ['C: a constructor name of _new repeated', () => extractCFacts(inInit(`x = x${'_new'.repeat(100_000)}Z ();`))],
+    ['label text of < that nothing closes', () => plainText('<'.repeat(200_000))],
+    ['a button title of periods before its last word', () => runHigRules(titled('T', `${'.'.repeat(200_000)}x.`))],
+    ['a document title of dashes between two letters', () => generatePythonBindings(titled(`a${'-'.repeat(200_000)}a`, 'B'))],
   ])('%s', (_, run) => {
     expect(elapsed(run)).toBeLessThan(BOUND_MS);
   });
@@ -158,5 +184,20 @@ describe('import scan time', () => {
     ]);
     // A `<` that opens nothing is dropped and the rest is text.
     expect(parseXmlElements('<a>1 < 2 <!-- open</a>')[0].text).toBe('1  2 !-- open');
+  });
+
+  it('reads label and title text as before', () => {
+    expect(plainText('<b>Bold</b> and <span foreground="red">red</span>')).toBe('Bold and red');
+    // An empty `<>` is text, a `<` inside a tag belongs to the tag, and a
+    // `<` that nothing closes stays.
+    expect(plainText('a <> b <<i>c</i> 1 < 2')).toBe('a <> b c 1 < 2');
+    expect(plainText('<>x>')).toBe('<>x>');
+
+    const fix = runHigRules(titled('T', 'Save..')).find((match) => match.ruleId === 'HIG-S003')?.quickFix;
+    expect(fix).toMatchObject({ kind: 'set-props', props: { title: 'Save' } });
+
+    // Leading `-` and `.` go, and trailing `-`; a trailing `.` stays.
+    expect(generatePythonBindings(titled('--.My App.--', 'B'))).toContain("resource_path='/my-app./window.ui'");
+    expect(generatePythonBindings(titled('-.-', 'B'))).toContain("resource_path='/app/window.ui'");
   });
 });

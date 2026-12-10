@@ -21,6 +21,7 @@ import { ExportModal } from "./ExportModal";
 import { Header } from "./Header";
 import { IMPORT_FILE_INPUT_ID } from "./MenuData";
 import { setAdwaitaColorScheme } from "@gjsify/adwaita-core";
+import { useDialogs } from "../hooks/useDialogs";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { downloadPng, renderScreenToPng } from "../utils/pngExport";
 import { logEvent, startTimer } from "../observability/logger";
@@ -120,13 +121,8 @@ export const App: React.FC = () => {
   /** Two-tab left drawer: Layers (tree) | Widgets (draggable palette, #79). */
   const [leftTab, setLeftTab] = useState<"layers" | "widgets">("layers");
   const isMobile = useIsMobile();
-  const [showShortcuts, setShowShortcuts] = useState(false);
-  const [showPresets, setShowPresets] = useState(false);
-  const [showIconLibrary, setShowIconLibrary] = useState(false);
-  const [showImportApp, setShowImportApp] = useState(false);
-  const [showWriteback, setShowWriteback] = useState(false);
-  const [showExportModal, setShowExportModal] = useState(false);
-  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const dialogs = useDialogs();
+  const { show: showDialog, hide: hideDialog, toggle: toggleDialog } = dialogs;
   const [contextMenu, setContextMenu] = useState<{
     x: number; y: number; kind: "node" | "screen" | "canvas";
   } | null>(null);
@@ -307,18 +303,18 @@ export const App: React.FC = () => {
   useEffect(() => {
     const onToggleLayers = () => setLeftOpen((v) => !v);
     const onToggleProperties = () => setRightOpen((v) => !v);
-    const onShowShortcuts = () => setShowShortcuts((v) => !v);
-    const onShowPresets = () => setShowPresets(true);
+    const onShowShortcuts = () => toggleDialog("shortcuts");
+    const onShowPresets = () => showDialog("presets");
     // Enabling diagnostics with the drawer closed opens it on that tab (§5.3).
     const onShowDiagnostics = () => {
       setRightOpen(true);
       setRightTab("diagnostics");
     };
-    const onShowIconLibrary = () => setShowIconLibrary(true);
-    const onShowImportApp = () => setShowImportApp(true);
-    const onShowWriteback = () => setShowWriteback(true);
+    const onShowIconLibrary = () => showDialog("iconLibrary");
+    const onShowImportApp = () => showDialog("importApp");
+    const onShowWriteback = () => showDialog("writeback");
     const onNewScreen = () => useEditorStore.getState().setShowAddScreenModal(true);
-    const onCodeExport = () => setShowExportModal(true);
+    const onCodeExport = () => showDialog("exportModal");
     const onExportPng = () => void exportPng();
     const onExportBlueprint = () => exportBlueprint();
     const onShare = () => void shareDocument();
@@ -350,7 +346,7 @@ export const App: React.FC = () => {
       window.removeEventListener("protota:export-blueprint", onExportBlueprint);
       window.removeEventListener("protota:share", onShare);
     };
-  }, []);
+  }, [showDialog, toggleDialog]);
 
   // Global keyboard shortcuts (Penpot/Figma/Canva conventions)
   useEffect(() => {
@@ -421,12 +417,12 @@ export const App: React.FC = () => {
         moveNodeDown(selectedNodeId);
         return;
       }
-      if (e.key === "Escape" && showShortcuts) {
-        setShowShortcuts(false);
+      if (e.key === "Escape" && dialogs.open.shortcuts) {
+        hideDialog("shortcuts");
         return;
       }
-      if (e.key === "Escape" && showCommandPalette) {
-        setShowCommandPalette(false);
+      if (e.key === "Escape" && dialogs.open.commandPalette) {
+        hideDialog("commandPalette");
         return;
       }
       // Mobile drawers are transient surfaces: Escape dismisses them ahead
@@ -456,7 +452,7 @@ export const App: React.FC = () => {
       // Help
       if (e.key === "?" && mod) {
         e.preventDefault();
-        setShowShortcuts(true);
+        showDialog("shortcuts");
         return;
       }
       // Panel toggles
@@ -488,7 +484,7 @@ export const App: React.FC = () => {
       // New screen
       if (e.key === "k" && mod) {
         e.preventDefault();
-        setShowCommandPalette(true);
+        showDialog("commandPalette");
         return;
       }
       if (e.key === "n" && mod) {
@@ -517,8 +513,11 @@ export const App: React.FC = () => {
     pasteNodes,
     duplicateNodes,
     setShowAddScreenModal,
-    showShortcuts,
-    showCommandPalette,
+    dialogs.open.shortcuts,
+    dialogs.open.commandPalette,
+    showDialog,
+    hideDialog,
+    toggleDialog,
     toggleDiagnostics,
     toggleShowFlows,
     diagnosticsEnabled,
@@ -640,7 +639,7 @@ export const App: React.FC = () => {
         </div>
       </adw-toolbar-view>
 
-      <ExportModal isOpen={showExportModal} onClose={() => setShowExportModal(false)} />
+      <ExportModal isOpen={dialogs.open.exportModal} onClose={() => hideDialog("exportModal")} />
 
       <AddScreenModal isOpen={showAddScreenModal} onClose={() => setShowAddScreenModal(false)} />
 
@@ -654,17 +653,17 @@ export const App: React.FC = () => {
         />
       )}
 
-      <PresetGallery isOpen={showPresets} onClose={() => setShowPresets(false)} />
+      <PresetGallery isOpen={dialogs.open.presets} onClose={() => hideDialog("presets")} />
 
-      <IconLibrary isOpen={showIconLibrary} onClose={() => setShowIconLibrary(false)} />
-      <ImportAppDialog isOpen={showImportApp} onClose={() => setShowImportApp(false)} />
-      <ExportWritebackDialog isOpen={showWriteback} onClose={() => setShowWriteback(false)} />
+      <IconLibrary isOpen={dialogs.open.iconLibrary} onClose={() => hideDialog("iconLibrary")} />
+      <ImportAppDialog isOpen={dialogs.open.importApp} onClose={() => hideDialog("importApp")} />
+      <ExportWritebackDialog isOpen={dialogs.open.writeback} onClose={() => hideDialog("writeback")} />
 
       <ProposalReview />
 
-      <CommandPalette isOpen={showCommandPalette} onClose={() => setShowCommandPalette(false)} />
+      <CommandPalette isOpen={dialogs.open.commandPalette} onClose={() => hideDialog("commandPalette")} />
 
-      <KeyboardShortcuts isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <KeyboardShortcuts isOpen={dialogs.open.shortcuts} onClose={() => hideDialog("shortcuts")} />
 
       {/* Hidden file input for import (shared by the desktop and mobile
           overflow menus' Import… items — one import front door, #118) */}

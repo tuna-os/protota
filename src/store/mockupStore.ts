@@ -5,6 +5,7 @@ import type { ScreenTemplateType } from '../types/mockup';
 import { SCREEN_DEFAULTS, assertScreenTemplateType } from '../types/mockup';
 import type { Diagnostic, QuickFix } from '../diagnostics/types';
 import { findNodeLocation, findNodeById } from '../utils/treeHelpers';
+import * as nodeCommands from './nodeCommands';
 import { filterShallowest } from '../utils/selection';
 import {
   commitSnapshot,
@@ -234,28 +235,14 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     updateNodeProps: (nodeId, props) => {
-      const nextDoc = produce(get().doc, (draft) => {
-        const update = (node: AdwNode): boolean => {
-          if (node.id === nodeId) { Object.assign(node, props); return true; }
-          return node.children?.some(update) ?? false;
-        };
-        draft.screens.forEach((s) => update(s.rootNode));
-      });
-      set(pushSnapshot(nextDoc));
+      const result = nodeCommands.updateNodeProps(get().doc, nodeId, props);
+      if (result.changed) set(pushSnapshot(result.doc));
     },
 
     updateNodesProps: (edits) => {
       if (edits.length === 0) return;
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const edit of edits) {
-          const update = (node: AdwNode): boolean => {
-            if (node.id === edit.nodeId) { Object.assign(node, edit.props); return true; }
-            return node.children?.some(update) ?? false;
-          };
-          draft.screens.some((s) => update(s.rootNode));
-        }
-      });
-      set(pushSnapshot(nextDoc));
+      const result = nodeCommands.updateNodesProps(get().doc, edits);
+      if (result.changed) set(pushSnapshot(result.doc));
     },
 
     updateScreenProps: (screenId, props) => {
@@ -267,34 +254,12 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     addChildNode: (parentId, childType, slot, index) => {
-      const label = childType.replace(/-/g, ' ');
-      const newNode: AdwNode = {
-        id: uid('node'),
-        type: childType,
-        title: label.charAt(0).toUpperCase() + label.slice(1),
-        // A named slot decides where a container puts the child, so it is
-        // part of creating it rather than an edit afterwards.
-        ...(slot ? { slot } : {}),
-      };
-      let placed = false;
-      const nextDoc = produce(get().doc, (draft) => {
-        const addTo = (node: AdwNode): boolean => {
-          if (node.id === parentId) {
-            node.children = node.children || [];
-            const at = index === undefined
-              ? node.children.length
-              : Math.max(0, Math.min(index, node.children.length));
-            node.children.splice(at, 0, newNode);
-            placed = true;
-            return true;
-          }
-          return node.children?.some(addTo) ?? false;
-        };
-        draft.screens.forEach((s) => addTo(s.rootNode));
+      const result = nodeCommands.addChildNode(get().doc, parentId, childType, {
+        id: uid('node'), slot, index,
       });
-      if (!placed) return null;
-      set(pushSnapshot(nextDoc));
-      return newNode.id;
+      if (!result.changed) return null;
+      set(pushSnapshot(result.doc));
+      return result.createdId;
     },
 
     addScreen: (title, type) => {
@@ -314,115 +279,30 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     moveNodeUp: (nodeId) => {
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const screen of draft.screens) {
-          const loc = findNodeLocation(screen.rootNode, nodeId);
-          if (loc && loc.index > 0) {
-            const { parentChildren, index } = loc;
-            const prev = parentChildren[index - 1];
-            parentChildren[index - 1] = parentChildren[index];
-            parentChildren[index] = prev;
-            break;
-          }
-        }
-      });
-      set(pushSnapshot(nextDoc));
+      const result = nodeCommands.moveNodeUp(get().doc, nodeId);
+      if (result.changed) set(pushSnapshot(result.doc));
     },
 
     moveNodeDown: (nodeId) => {
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const screen of draft.screens) {
-          const loc = findNodeLocation(screen.rootNode, nodeId);
-          if (loc && loc.index < loc.parentChildren.length - 1) {
-            const { parentChildren, index } = loc;
-            const next = parentChildren[index + 1];
-            parentChildren[index + 1] = parentChildren[index];
-            parentChildren[index] = next;
-            break;
-          }
-        }
-      });
-      set(pushSnapshot(nextDoc));
+      const result = nodeCommands.moveNodeDown(get().doc, nodeId);
+      if (result.changed) set(pushSnapshot(result.doc));
     },
 
     moveNode: (nodeId, targetParentId, index, slot) => {
-      if (nodeId === targetParentId) return;
-      const { doc } = get();
-      // Screen roots are anchors, not movable layers.
-      if (doc.screens.some((screen) => screen.rootNode.id === nodeId)) return;
-      let subject: AdwNode | null = null;
-      let sourceLoc: ReturnType<typeof findNodeLocation> = null;
-      for (const screen of doc.screens) {
-        sourceLoc = findNodeLocation(screen.rootNode, nodeId);
-        if (sourceLoc) { subject = sourceLoc.parentChildren[sourceLoc.index]; break; }
-      }
-      if (!subject || !sourceLoc) return;
-      // A node cannot move into itself or its own descendant.
-      if (findNodeById([subject], targetParentId)) return;
-      let target: AdwNode | null = null;
-      for (const screen of doc.screens) {
-        target = findNodeById([screen.rootNode], targetParentId);
-        if (target) break;
-      }
-      if (!target) return;
-      // Reordering to the position it already occupies is not an edit.
-      if (target.children === sourceLoc.parentChildren && slot === undefined) {
-        let finalIndex = Math.max(0, Math.min(index, target.children.length));
-        if (finalIndex > sourceLoc.index) finalIndex -= 1;
-        if (finalIndex === sourceLoc.index) return;
-      }
-
-      const nextDoc = produce(doc, (draft) => {
-        let loc: ReturnType<typeof findNodeLocation> = null;
-        for (const screen of draft.screens) {
-          loc = findNodeLocation(screen.rootNode, nodeId);
-          if (loc) break;
-        }
-        let draftTarget: AdwNode | null = null;
-        for (const screen of draft.screens) {
-          draftTarget = findNodeById([screen.rootNode], targetParentId);
-          if (draftTarget) break;
-        }
-        if (!loc || !draftTarget) return;
-        // Splice the same node object out and back in — never delete+add —
-        // so the node keeps its identity across the move.
-        const [moved] = loc.parentChildren.splice(loc.index, 1);
-        draftTarget.children = draftTarget.children ?? [];
-        let insertAt = Math.max(0, Math.min(index, draftTarget.children.length + 1));
-        if (loc.parentChildren === draftTarget.children && insertAt > loc.index) insertAt -= 1;
-        insertAt = Math.min(insertAt, draftTarget.children.length);
-        draftTarget.children.splice(insertAt, 0, moved);
-        if (slot !== undefined) moved.slot = slot || undefined;
-      });
-      set(pushSnapshot(nextDoc));
+      const result = nodeCommands.moveNode(get().doc, nodeId, targetParentId, index, slot);
+      if (result.changed) set(pushSnapshot(result.doc));
     },
 
     deleteNode: (nodeId) => {
-      // Imported presets reuse node ids across screens (every Clocks screen
-      // roots at `imported-1`), so a global first-match search can delete a
-      // node on a screen the user never touched (#137). When the id being
-      // deleted is the current selection, its screen is known — scope the
-      // search to exactly that screen.
+      // Imported presets reuse node ids across screens (#137): when the id
+      // being deleted is the current selection, scope the delete to the
+      // selected screen.
       const { selectedNodeId, selectedScreenId } = editor();
       const scopedScreenId =
         nodeId === selectedNodeId && selectedScreenId ? selectedScreenId : null;
-      let removed = false;
-      const nextDoc = produce(get().doc, (draft) => {
-        const screens = scopedScreenId
-          ? draft.screens.filter((screen) => screen.id === scopedScreenId)
-          : draft.screens;
-        for (const screen of screens) {
-          // Screen roots are anchors: deleting one must be a no-op — not a
-          // fallthrough that removes a same-id node from another screen.
-          if (screen.rootNode.id === nodeId) continue;
-          const loc = findNodeLocation(screen.rootNode, nodeId);
-          if (loc) { loc.parentChildren.splice(loc.index, 1); removed = true; break; }
-        }
-      });
-      // A delete that removed nothing (screen root, unknown id) must leave
-      // both the document and the history untouched — pushing an identical
-      // snapshot would turn the user's next undo into a visible no-op.
-      if (!removed) return;
+      const result = nodeCommands.deleteNode(get().doc, nodeId, scopedScreenId);
+      // A delete that removed nothing must leave document and history alone.
+      if (!result.changed) return;
       const selection: Partial<EditorState> = {};
       if (selectedNodeId === nodeId) selection.selectedNodeId = null;
       const { selectedNodeIds } = editor();
@@ -430,27 +310,17 @@ export const useMockupStore = create<MockupState>((set, get) => {
         selection.selectedNodeIds = selectedNodeIds.filter((id) => id !== nodeId);
       }
       if (Object.keys(selection).length) setEditor(selection);
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(result.doc));
     },
 
     deleteSelectedNodes: () => {
       const ids = editor().selectedNodeIds;
       if (ids.length === 0) return;
-      let removed = 0;
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const nodeId of ids) {
-          for (const screen of draft.screens) {
-            if (screen.rootNode.id === nodeId) continue; // roots are anchors
-            const loc = findNodeLocation(screen.rootNode, nodeId);
-            // A node already gone (deleted with a selected ancestor) is fine.
-            if (loc) { loc.parentChildren.splice(loc.index, 1); removed += 1; break; }
-          }
-        }
-      });
-      if (removed === 0) return;
+      const result = nodeCommands.deleteNodes(get().doc, ids);
+      if (!result.changed) return;
       // One snapshot for the whole batch; selection collapses to none.
       setEditor({ selectedNodeId: null, selectedNodeIds: [] });
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(result.doc));
     },
 
     undo: () => {

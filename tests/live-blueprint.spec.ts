@@ -17,7 +17,6 @@ declare global {
       getState: () => {
         doc: { screens: Array<{ id: string; rootNode: unknown }> };
         updateNodeProps: (nodeId: string, props: Record<string, unknown>) => void;
-        liveBlueprintStatus: string;
       };
     };
     __editorStore: {

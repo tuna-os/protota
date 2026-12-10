@@ -5,6 +5,7 @@ import {
   isNonVisualClass,
   type BlueprintValue,
 } from './blueprintCodec';
+// eslint-disable-next-line import/no-cycle -- blueprint import cycle, allowlisted until it is broken (#660)
 import { expansionBudget, makeNode, spendNodes, type BlueprintSourceFile, type ExpansionBudget } from './blueprintImport';
 
 export interface XmlElement {

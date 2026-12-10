@@ -1,6 +1,7 @@
 import type { MockupDocument, AdwNode } from '../types/mockup';
 import { getImageBlob, saveImageBlob } from '../services/imageStore';
 import { blueprintToDocument } from './blueprintImport';
+import { logEvent, startTimer } from '../observability/logger';
 
 interface ExportPayload {
   version: number;
@@ -40,6 +41,7 @@ function extractImageIds(doc: MockupDocument): string[] {
 }
 
 export async function exportDocumentFile(doc: MockupDocument): Promise<void> {
+  const timer = startTimer();
   const imageIds = extractImageIds(doc);
   const assets: Record<string, string> = {};
 
@@ -58,6 +60,7 @@ export async function exportDocumentFile(doc: MockupDocument): Promise<void> {
   };
 
   const jsonStr = JSON.stringify(payload, null, 2);
+  logEvent('export.action', { format: 'mockup-json', duration_ms: timer.elapsed() });
   const blob = new Blob([jsonStr], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
 
@@ -68,12 +71,29 @@ export async function exportDocumentFile(doc: MockupDocument): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+function countNodes(doc: MockupDocument): number {
+  const count = (node: AdwNode): number => 1 + (node.children ?? []).reduce((sum, child) => sum + count(child), 0);
+  return doc.screens.reduce((sum, screen) => sum + count(screen.rootNode), 0);
+}
+
 export async function importDocumentFile(file: File): Promise<MockupDocument> {
   const text = await file.text();
   const filename = file.name.toLowerCase();
   if (filename.endsWith('.blp') || filename.endsWith('.ui')) {
     const title = file.name.replace(/\.(blp|ui)$/i, '').replace(/[-_]+/g, ' ').trim() || 'Imported GNOME App';
-    return blueprintToDocument(text, title);
+    const timer = startTimer();
+    try {
+      const imported = blueprintToDocument(text, title);
+      logEvent('blueprint.import', {
+        widget_count: countNodes(imported),
+        error_category: 'none',
+        duration_ms: timer.elapsed(),
+      });
+      return imported;
+    } catch (error) {
+      logEvent('blueprint.import', { widget_count: 0, error_category: 'parse_error', duration_ms: timer.elapsed() });
+      throw error;
+    }
   }
   const payload: ExportPayload = JSON.parse(text);
 

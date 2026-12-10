@@ -22,6 +22,7 @@ globalThis.localStorage = {
 
 const { useMockupStore } = await import('../store/mockupStore');
 const { useEditorStore } = await import('../store/editorStore');
+const { useDiagnosticsStore } = await import('../store/diagnosticsStore');
 
 const EDITOR_FIELDS = [
   'selectedNodeId', 'selectedNodeIds', 'selectedScreenId', 'screenSelected',
@@ -60,7 +61,8 @@ function nodeIds(doc: MockupDocument): Set<string> {
 
 beforeEach(() => {
   const doc = makeDoc();
-  useMockupStore.setState({ doc, history: [doc], historyIndex: 0, diagnosticsEnabled: false, diagnostics: [] });
+  useMockupStore.setState({ doc, history: [doc], historyIndex: 0 });
+  useDiagnosticsStore.setState({ diagnosticsEnabled: false, diagnostics: [] });
   useEditorStore.setState({ selectedNodeId: null, selectedNodeIds: [], selectedScreenId: 's1', showFlows: false });
 });
 

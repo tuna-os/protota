@@ -19,6 +19,7 @@ globalThis.localStorage = {
 
 const { useMockupStore } = await import('../store/mockupStore');
 const { useEditorStore } = await import('../store/editorStore');
+const { useDiagnosticsStore } = await import('../store/diagnosticsStore');
 
 function makeDoc(): MockupDocument {
   return {
@@ -56,9 +57,8 @@ describe('addChildNode with insertion index', () => {
       doc,
       history: [doc],
       historyIndex: 0,
-      diagnosticsEnabled: false,
-      diagnostics: [],
     });
+    useDiagnosticsStore.setState({ diagnosticsEnabled: false, diagnostics: [] });
     useEditorStore.setState({ selectedNodeId: null });
   });
 

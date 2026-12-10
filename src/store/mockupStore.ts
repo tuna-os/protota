@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { produce } from 'immer';
 import type { MockupDocument, AdwNode, AdwNodeType, Screen } from '../types/mockup';
 import type { ScreenTemplateType } from '../types/mockup';
-import { SCREEN_DEFAULTS, assertScreenTemplateType } from '../types/mockup';
 import type { Diagnostic, QuickFix } from '../diagnostics/types';
 import { findNodeLocation, findNodeById } from '../utils/treeHelpers';
 import * as nodeCommands from './nodeCommands';
@@ -23,8 +22,16 @@ export {
 import {
   uid,
   initialDocument,
-  createRootNode,
 } from './templates';
+import {
+  addEdgeCommand,
+  addScreenCommand,
+  clearCanvasCommand,
+  deleteScreenCommand,
+  removeEdgeCommand,
+  setColorSchemeCommand,
+  updateScreenPropsCommand,
+} from './screenFlowCommands';
 export {
   findParentOf,
   placeTreeAt,
@@ -193,21 +200,13 @@ export const useMockupStore = create<MockupState>((set, get) => {
     historyIndex: 0,
 
     deleteScreen: (screenId) => {
-      const { doc } = get();
-      const index = doc.screens.findIndex((screen) => screen.id === screenId);
-      if (index < 0) return false;
-      if (doc.screens.length === 1) {
+      const result = deleteScreenCommand(get().doc, screenId);
+      if (result.outcome === 'unknown-screen') return false;
+      if (result.outcome === 'last-screen') {
         setEditor({ screenDeleteNotice: 'Can’t delete the last screen — a document always keeps one.' });
         return false;
       }
-      const nextDoc = produce(doc, (draft) => {
-        draft.screens.splice(index, 1);
-        // Flow edges pointing at the deleted screen die with it, in the SAME
-        // snapshot, so undo restores screen + edges together.
-        draft.edges = draft.edges.filter(
-          (edge) => edge.sourceId !== screenId && edge.targetId !== screenId,
-        );
-      });
+      const nextDoc = result.doc;
       // Any selected nodes living on the deleted screen leave the selection.
       const surviving = editor().selectedNodeIds.filter((id) =>
         nextDoc.screens.some((screen) => findNodeById([screen.rootNode], id)),
@@ -216,7 +215,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
       // explicit selection, the neighbour inherits it so repeated Delete
       // walks through the screens (the exact flow in issue #138).
       const wasContext = editor().selectedScreenId === screenId;
-      const neighbour = nextDoc.screens[Math.min(index, nextDoc.screens.length - 1)];
+      const neighbour = nextDoc.screens[Math.min(result.index, nextDoc.screens.length - 1)];
       setEditor({
         selectedNodeIds: surviving,
         selectedNodeId: surviving[surviving.length - 1] ?? null,
@@ -239,10 +238,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     updateScreenProps: (screenId, props) => {
-      const nextDoc = produce(get().doc, (draft) => {
-        const screen = draft.screens.find((s) => s.id === screenId);
-        if (screen) Object.assign(screen, props);
-      });
+      const nextDoc = updateScreenPropsCommand(get().doc, screenId, props);
+      if (nextDoc === get().doc) return;
       set(pushSnapshot(nextDoc));
     },
 
@@ -256,19 +253,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     addScreen: (title, type) => {
-      assertScreenTemplateType(type);
-      const defaults = SCREEN_DEFAULTS[type];
-      const nextDoc = produce(get().doc, (draft) => {
-        draft.screens.push({
-          id: uid('screen'),
-          title,
-          type,
-          width: defaults.width,
-          height: defaults.height,
-          rootNode: createRootNode(type, title),
-        });
-      });
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(addScreenCommand(get().doc, title, type)));
     },
 
     moveNodeUp: (nodeId) => {
@@ -389,10 +374,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
 
 
     setColorScheme: (scheme) => {
-      if (get().doc.colorScheme === scheme) return;
-      const next = produce(get().doc, (draft) => {
-        draft.colorScheme = scheme;
-      });
+      const next = setColorSchemeCommand(get().doc, scheme);
+      if (next === get().doc) return;
       set(pushSnapshot(next));
     },
 
@@ -418,23 +401,16 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     addEdge: (sourceScreenId, targetScreenId) => {
-      if (sourceScreenId === targetScreenId) return;
-      const duplicate = get().doc.edges.some(
-        (edge) => edge.sourceId === sourceScreenId && edge.targetId === targetScreenId,
-      );
-      if (duplicate) return;
-      const nextDoc = produce(get().doc, (draft) => {
-        draft.edges.push({ id: uid('edge'), sourceId: sourceScreenId, targetId: targetScreenId });
-      });
+      const nextDoc = addEdgeCommand(get().doc, sourceScreenId, targetScreenId);
+      if (nextDoc === get().doc) return;
       // Flow authoring implies the user wants to see the flows.
       setEditor({ showFlows: true });
       set(pushSnapshot(nextDoc));
     },
 
     removeEdge: (edgeId) => {
-      const nextDoc = produce(get().doc, (draft) => {
-        draft.edges = draft.edges.filter((edge) => edge.id !== edgeId);
-      });
+      const nextDoc = removeEdgeCommand(get().doc, edgeId);
+      if (nextDoc === get().doc) return;
       set(pushSnapshot(nextDoc));
     },
 
@@ -536,12 +512,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
     duplicateNode: (nodeId) => get().duplicateNodes([nodeId])[0] ?? null,
 
     clearCanvas: () => {
-      const freshDoc: MockupDocument = {
-        ...get().doc,
-        edges: [],
-        screens: [],
-      };
-      set(pushSnapshot(freshDoc));
+      set(pushSnapshot(clearCanvasCommand(get().doc)));
     },
   };
 });

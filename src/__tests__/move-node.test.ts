@@ -20,6 +20,7 @@ globalThis.localStorage = {
 
 const { useMockupStore } = await import('../store/mockupStore');
 const { useEditorStore } = await import('../store/editorStore');
+const { useDiagnosticsStore } = await import('../store/diagnosticsStore');
 
 /**
  * root(box)
@@ -84,9 +85,8 @@ describe('moveNode', () => {
       doc,
       history: [doc],
       historyIndex: 0,
-      diagnosticsEnabled: false,
-      diagnostics: [],
     });
+    useDiagnosticsStore.setState({ diagnosticsEnabled: false, diagnostics: [] });
     useEditorStore.setState({ selectedNodeId: null });
   });
 

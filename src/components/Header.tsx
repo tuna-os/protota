@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useMockupStore } from "../store/mockupStore";
 import { useEditorStore } from "../store/editorStore";
+import { useDiagnosticsStore } from "../store/diagnosticsStore";
 import {
   sidebarShowSymbolic,
   editUndoSymbolic,
@@ -175,7 +176,8 @@ export const Header: React.FC<HeaderProps> = ({
   rightOpen,
   onToggleRight,
 }) => {
-  const { doc, undo, redo, clearCanvas, diagnosticsEnabled } = useMockupStore();
+  const { doc, undo, redo, clearCanvas } = useMockupStore();
+  const diagnosticsEnabled = useDiagnosticsStore((s) => s.diagnosticsEnabled);
   const { showFlows, toggleShowFlows } = useEditorStore();
   const { countable, errorCount, handleToggleDiagnostics } = useMenus();
   const isMobile = useIsMobile();

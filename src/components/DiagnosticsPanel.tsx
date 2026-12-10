@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useMockupStore } from '../store/mockupStore';
 import { useEditorStore } from '../store/editorStore';
+import { useDiagnosticsStore } from '../store/diagnosticsStore';
 import type { Diagnostic, DiagnosticTier } from '../diagnostics/types';
 import { filterDiagnostics } from '../diagnostics/engine';
 import { useLiveBlueprint } from '../diagnostics/useLiveBlueprint';
@@ -49,8 +50,9 @@ const cardKey = (d: Diagnostic, index: number) => `${d.ruleId}:${d.nodeId || 'do
  * citations with quick-fix / go-to / ignore actions.
  */
 export const DiagnosticsPanel: React.FC = () => {
+  const doc = useMockupStore((s) => s.doc);
+  const applyQuickFix = useMockupStore((s) => s.applyQuickFix);
   const {
-    doc,
     diagnostics,
     exportCheck,
     diagnosticsEnabled,
@@ -61,13 +63,12 @@ export const DiagnosticsPanel: React.FC = () => {
     ignoreRule,
     ignoreInstance,
     clearIgnores,
-    applyQuickFix,
     liveBlueprintEnabled,
     liveBlueprintStatus,
     liveBlueprintError,
     liveBlueprintDiagnostics,
     toggleLiveBlueprint,
-  } = useMockupStore();
+  } = useDiagnosticsStore();
   const { selectNode, selectedNodeId } = useEditorStore();
 
   // Live syntax tier driver (BLP-L001): only checks while this panel exists

@@ -8,6 +8,7 @@ import {
   CLASS_TO_WIDGET_MAP,
   escapeBlueprintString,
 } from './blueprintCodec';
+/* eslint-disable import/no-cycle -- blueprint import cycle, allowlisted until it is broken (#660) */
 import {
   expandBundleTemplates,
   expansionBudget,
@@ -18,6 +19,7 @@ import {
   type BlueprintTemplate,
   type ExpansionBudget,
 } from './blueprintImport';
+/* eslint-enable import/no-cycle */
 
 /**
  * Vala spellings that make the argument the receiver's sole child slot.

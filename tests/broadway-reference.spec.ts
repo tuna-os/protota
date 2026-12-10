@@ -208,6 +208,25 @@ test.describe('Broadway reference captures', () => {
     // than relying on a positional crop within the editor.
     const prototaSurface = page.locator('[data-protota-render-surface="true"]');
     await expect(prototaSurface).toBeVisible();
+    // Documents open in Fit All Screens mode, which scales the surface by a
+    // CSS transform; boundingBox() and the screenshot would then be smaller
+    // than the native window. Reset to 100% and wait for the scale to settle.
+    await page.locator('body').press('Control+0');
+    // The zoom reset animates the canvas transform for 200ms. Width and
+    // height settle at different points along that ease, so wait for the
+    // full geometry — not just the width — before measuring. Under CPU
+    // throttling a width-only poll passes while the height is still a
+    // rounding pixel off, and the height assertion below fails.
+    await expect.poll(
+      async () => {
+        const bounds = await prototaSurface.boundingBox();
+        return {
+          width: Math.round(bounds?.width ?? 0),
+          height: Math.round(bounds?.height ?? 0),
+        };
+      },
+      { message: 'Protota surface must settle at 100% zoom' },
+    ).toEqual({ width: reference.width, height: reference.height });
     const prototaBounds = await prototaSurface.boundingBox();
     expect(prototaBounds, 'Protota must expose a measurable render surface').not.toBeNull();
     expect(Math.round(prototaBounds!.width), 'Protota surface width must equal the native window').toBe(reference.width);

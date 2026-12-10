@@ -4,6 +4,7 @@ import type { ScreenTemplateType } from '../types/mockup';
 import { SCREEN_DEFAULTS, assertScreenTemplateType } from '../types/mockup';
 import type { Diagnostic, QuickFix } from '../diagnostics/types';
 import { findNodeById } from '../utils/treeHelpers';
+import { logEvent, startTimer } from '../observability/logger';
 import * as nodeCommands from './nodeCommands';
 import * as cmd from './documentCommands';
 import { pushHistory, undoHistory, redoHistory } from './history';
@@ -164,11 +165,13 @@ export const useMockupStore = create<MockupState>((set, get) => {
 
   /** >0 while runInTransaction runs: per-mutation snapshots are suspended. */
   let transactionDepth = 0;
+  /** Document mutations seen by the open outermost transaction (telemetry). */
+  let txMutations = 0;
 
   const pushSnapshot = (newDoc: MockupDocument): Partial<MockupState> => {
     // Inside a transaction the document advances but history, persistence,
     // and diagnostics wait for the single commit snapshot.
-    if (transactionDepth > 0) return { doc: newDoc };
+    if (transactionDepth > 0) { txMutations += 1; return { doc: newDoc }; }
     persistDocumentSource(newDoc);
     const advanced = pushHistory(get(), newDoc);
     const result: Partial<MockupState> = { doc: newDoc, ...advanced };
@@ -300,6 +303,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
       set({ doc: step.doc, historyIndex: step.historyIndex });
       // The report must describe the document now on screen.
       useDiagnosticsStore.getState().relint(step.doc);
+      logEvent('history.navigate', { direction: 'undo' });
     },
 
     redo: () => {
@@ -308,12 +312,15 @@ export const useMockupStore = create<MockupState>((set, get) => {
       persistDocumentSource(step.doc);
       set({ doc: step.doc, historyIndex: step.historyIndex });
       useDiagnosticsStore.getState().relint(step.doc);
+      logEvent('history.navigate', { direction: 'redo' });
     },
 
     runInTransaction: (fn) => {
       if (transactionDepth > 0) { fn(); return; } // nested: inline no-op
       transactionDepth += 1;
       const before = get().doc;
+      const timer = startTimer();
+      txMutations = 0;
       try {
         fn();
       } finally {
@@ -321,7 +328,10 @@ export const useMockupStore = create<MockupState>((set, get) => {
         const after = get().doc;
         // An empty transaction pushes nothing; a productive one pushes the
         // accumulated document as exactly one history entry.
-        if (after !== before) set(pushSnapshot(after));
+        if (after !== before) {
+          set(pushSnapshot(after));
+          logEvent('transaction.commit', { mutation_count: txMutations, duration_ms: timer.elapsed() });
+        }
       }
     },
 
@@ -453,6 +463,29 @@ export const useMockupStore = create<MockupState>((set, get) => {
 // and it only selects screens the live document has.
 useDiagnosticsStore.getState().relint(useMockupStore.getState().doc);
 useEditorStore.setState({ selectedScreenId: useMockupStore.getState().doc.screens[0]?.id || null });
+// Selection telemetry (#581): selection is owned by the EditorStore, so the
+// mockup store observes it. Attributes are counts only, never node ids.
+function nodeDepth(node: AdwNode, id: string, depth: number): number {
+  if (node.id === id) return depth;
+  for (const child of node.children ?? []) {
+    const d = nodeDepth(child, id, depth + 1);
+    if (d >= 0) return d;
+  }
+  return -1;
+}
+useEditorStore.subscribe((state, prev) => {
+  if (state.selectedNodeIds === prev.selectedNodeIds) return;
+  const ids = state.selectedNodeIds;
+  let depth = 0;
+  const primary = ids[ids.length - 1];
+  if (primary) {
+    for (const screen of useMockupStore.getState().doc.screens) {
+      const d = nodeDepth(screen.rootNode, primary, 0);
+      if (d >= 0) { depth = d; break; }
+    }
+  }
+  logEvent('selection.change', { node_count: ids.length, depth });
+});
 setScreenLookup((screenId) =>
   useMockupStore.getState().doc.screens.some((screen) => screen.id === screenId));
 

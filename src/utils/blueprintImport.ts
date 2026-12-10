@@ -24,6 +24,7 @@ import {
   isNonVisualClass,
   type BlueprintValue,
 } from './blueprintCodec';
+// eslint-disable-next-line import/no-cycle -- blueprint import cycle, allowlisted until it is broken (#660)
 import { enrichWithValaFacts } from './blueprintEnrichment';
 
 /**
@@ -421,6 +422,7 @@ export function parseBlueprintRoots(code: string, diagnostics: ImportDiagnostic[
 // GtkBuilder XML import (delegated to blueprintBuilder.ts)
 // ---------------------------------------------------------------------------
 
+/* eslint-disable import/no-cycle -- blueprint import cycle, allowlisted until it is broken (#660) */
 export {
   type XmlElement,
   decodeXmlEntities,
@@ -431,6 +433,7 @@ export {
   collectBuilderTemplates,
   resolveBuilderTemplates,
 } from './blueprintBuilder';
+/* eslint-enable import/no-cycle */
 import {
   parseGtkBuilderRoots,
   collectBuilderTemplates,

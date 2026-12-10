@@ -8,7 +8,7 @@
  * runtime `penpot` global. Store-bound and DOM-touching by nature, so it
  * lives outside `src/utils/`, which the rest of the tree treats as
  * dependency-free from the store (see `scripts/round-trip-lib.mjs`'s
- * extraction of `src/utils/writeback.ts` for the same convention).
+ * extraction of `src/utils/writebackPlan.ts` for the same convention).
  */
 
 import type { MockupDocument } from '../types/mockup';

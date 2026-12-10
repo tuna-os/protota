@@ -1,5 +1,5 @@
 /**
- * planWriteback patch builders (src/utils/writeback.ts): what each edit kind
+ * planWriteback patch builders (src/utils/writebackPlan.ts): what each edit kind
  * writes into a Blueprint file when the property, layout block or styles list
  * is absent, present, or cleared. writeback-core.test.ts covers one edit of
  * each family on a template bundle and writeback-diff.test.ts covers the
@@ -8,7 +8,7 @@
  * decision rather than a silent rewrite of someone's .blp file.
  */
 import { describe, expect, it } from 'vitest';
-import { planWriteback } from '../utils/writeback';
+import { planWriteback } from '../utils/writebackPlan';
 import { blueprintBundleToDocument } from '../utils/blueprint';
 import type { AdwNode, MockupDocument } from '../types/mockup';
 

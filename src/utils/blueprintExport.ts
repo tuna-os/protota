@@ -4,7 +4,7 @@
  * Moved verbatim from utils/blueprint.ts (no behavior change); that module
  * is now a compatibility facade re-exporting this file alongside
  * blueprintImport.ts. blueprintChildSource lives here because it emits
- * source exactly as the exporter would (consumed by utils/writeback.ts).
+ * source exactly as the exporter would (consumed by utils/writebackPlan.ts).
  */
 import type { AdwNode, MockupDocument, Screen } from '../types/mockup';
 import {

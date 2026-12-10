@@ -1,7 +1,7 @@
 /**
  * Browser-consumable write-back core (ADR 0001 Part 3 item 1): the same
  * three-way diff + CST patching the protota-writeback CLI runs, extracted to
- * src/utils/writeback.ts, exercised here against a purely in-memory file map
+ * src/utils/writebackPlan.ts, exercised here against a purely in-memory file map
  * — no filesystem anywhere. Fixtures mirror the PR #111 CLI suite
  * (round-trip-cli.test.ts) so both entry points are proven against the same
  * bundle; that suite additionally pins that the CLI re-exports stay intact.
@@ -11,7 +11,9 @@
  * Playwright spec mocks, since real handles cannot be granted headlessly.
  */
 import { describe, expect, it } from 'vitest';
-import { planWriteback, parseBlueprintCst, unifiedDiff } from '../utils/writeback';
+import { planWriteback } from '../utils/writebackPlan';
+import { parseBlueprintCst } from '../utils/writebackCst';
+import { unifiedDiff } from '../utils/unifiedDiff';
 import {
   filesFromDirectoryHandle,
   writeFileToDirectoryHandle,

@@ -2,7 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useMockupStore } from '../store/mockupStore';
 import { exportDocumentFile } from '../utils/exportImport';
 import { discoverAppSources, appBundleManifest, type AppDiscoveryResult } from '../utils/appDiscovery';
-import { planWriteback, unifiedDiff, type WritebackPlan } from '../utils/writeback';
+import { planWriteback, type WritebackPlan } from '../utils/writebackPlan';
+import { unifiedDiff } from '../utils/unifiedDiff';
 import { blueprintCompileCommands, shellQuote, shellQuotePath } from '../utils/shellQuote';
 import {
   supportsDirectoryPicker,
@@ -39,7 +40,7 @@ interface DirectState {
  *  - every browser: download the .mockup.json and run the generated
  *    protota-writeback one-liner on the host (dry-run by default there);
  *  - Chromium: grant a directory handle and run the same write-back core
- *    (src/utils/writeback.ts) in-page — report first, write only after an
+ *    (src/utils/writebackPlan.ts) in-page — report first, write only after an
  *    explicit confirm (the CLI's --write gate maps to that confirm).
  */
 export const ExportWritebackDialog: React.FC<Props> = ({ isOpen, onClose }) => {

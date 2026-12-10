@@ -18,7 +18,7 @@
  * store is `protota`, in `src/runtime/agentHandle.ts` — kept in a separate
  * module so this builder stays importable by node-side tooling (a future
  * CLI generator, following the pattern `scripts/round-trip-lib.mjs` already
- * uses for `src/utils/writeback.ts`) without pulling in Zustand, React, or
+ * uses for `src/utils/writebackPlan.ts`) without pulling in Zustand, React, or
  * html2canvas.
  */
 

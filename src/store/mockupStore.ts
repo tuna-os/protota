@@ -1,12 +1,12 @@
 import { create } from 'zustand';
-import { produce } from 'immer';
 import type { MockupDocument, AdwNode, AdwNodeType, Screen } from '../types/mockup';
 import type { ScreenTemplateType } from '../types/mockup';
 import { SCREEN_DEFAULTS, assertScreenTemplateType } from '../types/mockup';
 import type { Diagnostic, QuickFix } from '../diagnostics/types';
-import { findNodeLocation, findNodeById } from '../utils/treeHelpers';
+import { findNodeById } from '../utils/treeHelpers';
 import * as nodeCommands from './nodeCommands';
-import { filterShallowest } from '../utils/selection';
+import * as cmd from './documentCommands';
+import { pushHistory, undoHistory, redoHistory } from './history';
 import { setScreenLookup, useEditorStore, type EditorState } from './editorStore';
 import { useDiagnosticsStore } from './diagnosticsStore';
 import {
@@ -30,12 +30,6 @@ export {
   placeTreeAt,
   withFreshIds,
 } from './treeOps';
-import {
-  placeTreeAt,
-  withFreshIds,
-} from './treeOps';
-
-const MAX_HISTORY = 50;
 
 /**
  * Selection and canvas chrome live in the EditorStore (#360). Document
@@ -176,11 +170,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
     // and diagnostics wait for the single commit snapshot.
     if (transactionDepth > 0) return { doc: newDoc };
     persistDocumentSource(newDoc);
-    const { history, historyIndex } = get();
-    const newHistory = history.slice(0, historyIndex + 1);
-    if (newHistory.length >= MAX_HISTORY) newHistory.shift();
-    newHistory.push(newDoc);
-    const result: Partial<MockupState> = { doc: newDoc, history: newHistory, historyIndex: newHistory.length - 1 };
+    const advanced = pushHistory(get(), newDoc);
+    const result: Partial<MockupState> = { doc: newDoc, ...advanced };
     useDiagnosticsStore.getState().relint(newDoc);
     // Round-trip results describe the document as it was at export time.
     useDiagnosticsStore.getState().clearExportCheck();
@@ -200,14 +191,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
         setEditor({ screenDeleteNotice: 'Can’t delete the last screen — a document always keeps one.' });
         return false;
       }
-      const nextDoc = produce(doc, (draft) => {
-        draft.screens.splice(index, 1);
-        // Flow edges pointing at the deleted screen die with it, in the SAME
-        // snapshot, so undo restores screen + edges together.
-        draft.edges = draft.edges.filter(
-          (edge) => edge.sourceId !== screenId && edge.targetId !== screenId,
-        );
-      });
+      const nextDoc = cmd.removeScreen(doc, screenId)!;
       // Any selected nodes living on the deleted screen leave the selection.
       const surviving = editor().selectedNodeIds.filter((id) =>
         nextDoc.screens.some((screen) => findNodeById([screen.rootNode], id)),
@@ -239,11 +223,7 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     updateScreenProps: (screenId, props) => {
-      const nextDoc = produce(get().doc, (draft) => {
-        const screen = draft.screens.find((s) => s.id === screenId);
-        if (screen) Object.assign(screen, props);
-      });
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(cmd.patchScreen(get().doc, screenId, props)));
     },
 
     addChildNode: (parentId, childType, slot, index) => {
@@ -258,17 +238,14 @@ export const useMockupStore = create<MockupState>((set, get) => {
     addScreen: (title, type) => {
       assertScreenTemplateType(type);
       const defaults = SCREEN_DEFAULTS[type];
-      const nextDoc = produce(get().doc, (draft) => {
-        draft.screens.push({
-          id: uid('screen'),
-          title,
-          type,
-          width: defaults.width,
-          height: defaults.height,
-          rootNode: createRootNode(type, title),
-        });
-      });
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(cmd.appendScreen(get().doc, {
+        id: uid('screen'),
+        title,
+        type,
+        width: defaults.width,
+        height: defaults.height,
+        rootNode: createRootNode(type, title),
+      })));
     },
 
     moveNodeUp: (nodeId) => {
@@ -317,26 +294,20 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     undo: () => {
-      const { historyIndex, history } = get();
-      if (historyIndex > 0) {
-        const newIndex = historyIndex - 1;
-        const prevDoc = history[newIndex];
-        persistDocumentSource(prevDoc);
-        set({ doc: prevDoc, historyIndex: newIndex });
-        // The report must describe the document now on screen.
-        useDiagnosticsStore.getState().relint(prevDoc);
-      }
+      const step = undoHistory(get());
+      if (!step) return;
+      persistDocumentSource(step.doc);
+      set({ doc: step.doc, historyIndex: step.historyIndex });
+      // The report must describe the document now on screen.
+      useDiagnosticsStore.getState().relint(step.doc);
     },
 
     redo: () => {
-      const { historyIndex, history } = get();
-      if (historyIndex < history.length - 1) {
-        const newIndex = historyIndex + 1;
-        const nextDoc = history[newIndex];
-        persistDocumentSource(nextDoc);
-        set({ doc: nextDoc, historyIndex: newIndex });
-        useDiagnosticsStore.getState().relint(nextDoc);
-      }
+      const step = redoHistory(get());
+      if (!step) return;
+      persistDocumentSource(step.doc);
+      set({ doc: step.doc, historyIndex: step.historyIndex });
+      useDiagnosticsStore.getState().relint(step.doc);
     },
 
     runInTransaction: (fn) => {
@@ -389,11 +360,8 @@ export const useMockupStore = create<MockupState>((set, get) => {
 
 
     setColorScheme: (scheme) => {
-      if (get().doc.colorScheme === scheme) return;
-      const next = produce(get().doc, (draft) => {
-        draft.colorScheme = scheme;
-      });
-      set(pushSnapshot(next));
+      const next = cmd.withColorScheme(get().doc, scheme);
+      if (next) set(pushSnapshot(next));
     },
 
     applyQuickFix: (d) => {
@@ -418,40 +386,23 @@ export const useMockupStore = create<MockupState>((set, get) => {
     },
 
     addEdge: (sourceScreenId, targetScreenId) => {
-      if (sourceScreenId === targetScreenId) return;
-      const duplicate = get().doc.edges.some(
-        (edge) => edge.sourceId === sourceScreenId && edge.targetId === targetScreenId,
-      );
-      if (duplicate) return;
-      const nextDoc = produce(get().doc, (draft) => {
-        draft.edges.push({ id: uid('edge'), sourceId: sourceScreenId, targetId: targetScreenId });
+      const nextDoc = cmd.connectScreens(get().doc, {
+        id: uid('edge'), sourceId: sourceScreenId, targetId: targetScreenId,
       });
+      if (!nextDoc) return;
       // Flow authoring implies the user wants to see the flows.
       setEditor({ showFlows: true });
       set(pushSnapshot(nextDoc));
     },
 
     removeEdge: (edgeId) => {
-      const nextDoc = produce(get().doc, (draft) => {
-        draft.edges = draft.edges.filter((edge) => edge.id !== edgeId);
-      });
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(cmd.disconnectEdge(get().doc, edgeId)));
     },
 
     clipboard: [],
 
     copyNodes: (nodeIds) => {
-      const { doc } = get();
-      // Selection order is paste order; a selected container swallows its
-      // selected descendants (same shallowest rule as align and drag).
-      const kept = filterShallowest(nodeIds, doc.screens);
-      const trees: AdwNode[] = [];
-      for (const id of kept) {
-        for (const screen of doc.screens) {
-          const found = findNodeById([screen.rootNode], id);
-          if (found) { trees.push(JSON.parse(JSON.stringify(found))); break; }
-        }
-      }
+      const trees = cmd.copyForest(get().doc, nodeIds);
       if (trees.length === 0) return [];
       set({ clipboard: trees });
       return trees.map((tree) => tree.id);
@@ -462,86 +413,38 @@ export const useMockupStore = create<MockupState>((set, get) => {
     cutNodes: (nodeIds) => {
       const copiedIds = get().copyNodes(nodeIds);
       if (copiedIds.length === 0) return;
-      let removed = 0;
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const nodeId of copiedIds) {
-          for (const screen of draft.screens) {
-            if (screen.rootNode.id === nodeId) continue; // roots are anchors
-            const loc = findNodeLocation(screen.rootNode, nodeId);
-            if (loc) { loc.parentChildren.splice(loc.index, 1); removed += 1; break; }
-          }
-        }
-      });
-      if (removed === 0) return;
+      const result = nodeCommands.deleteNodes(get().doc, copiedIds);
+      if (!result.changed) return;
       // One snapshot for the whole cut; cut nodes leave the selection.
       const remaining = editor().selectedNodeIds.filter((id) => !copiedIds.includes(id));
       setEditor({
         selectedNodeIds: remaining,
         selectedNodeId: remaining[remaining.length - 1] ?? null,
       });
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(result.doc));
     },
 
     cutNode: (nodeId) => { get().cutNodes([nodeId]); },
 
     pasteNodes: (targetId) => {
-      const pastedIds: string[] = [];
-      const skipped: AdwNodeType[] = [];
-      const clipboard = get().clipboard;
-      if (clipboard.length === 0) return { pastedIds, skipped };
-      const copies = clipboard.map(withFreshIds);
-      const nextDoc = produce(get().doc, (draft) => {
-        let besideOffset = 0;
-        for (const copy of copies) {
-          const landed = placeTreeAt(draft.screens, targetId, copy, besideOffset);
-          if (landed === null) { skipped.push(copy.type); continue; }
-          if (landed === 'beside') besideOffset += 1;
-          pastedIds.push(copy.id);
-        }
-      });
-      if (pastedIds.length === 0) return { pastedIds, skipped };
-      set(pushSnapshot(nextDoc));
+      const { doc, pastedIds, skipped } = cmd.pasteForest(get().doc, targetId, get().clipboard);
+      if (pastedIds.length > 0) set(pushSnapshot(doc));
       return { pastedIds, skipped };
     },
 
     pasteNode: (targetId) => get().pasteNodes(targetId).pastedIds[0] ?? null,
 
     duplicateNodes: (nodeIds) => {
-      const { doc } = get();
-      const kept = filterShallowest(nodeIds, doc.screens);
-      const copies: Array<{ sourceId: string; copy: AdwNode }> = [];
-      for (const id of kept) {
-        for (const screen of doc.screens) {
-          const found = findNodeById([screen.rootNode], id);
-          if (found) {
-            copies.push({ sourceId: id, copy: withFreshIds(JSON.parse(JSON.stringify(found))) });
-            break;
-          }
-        }
-      }
-      if (copies.length === 0) return [];
-      const createdIds: string[] = [];
-      const nextDoc = produce(get().doc, (draft) => {
-        for (const { sourceId, copy } of copies) {
-          // Each duplicate lands relative to its OWN original (into it when
-          // legal, else beside it) — never batched into one target.
-          if (placeTreeAt(draft.screens, sourceId, copy, 0)) createdIds.push(copy.id);
-        }
-      });
+      const { doc, createdIds } = cmd.duplicateForest(get().doc, nodeIds);
       if (createdIds.length === 0) return [];
-      set(pushSnapshot(nextDoc));
+      set(pushSnapshot(doc));
       return createdIds;
     },
 
     duplicateNode: (nodeId) => get().duplicateNodes([nodeId])[0] ?? null,
 
     clearCanvas: () => {
-      const freshDoc: MockupDocument = {
-        ...get().doc,
-        edges: [],
-        screens: [],
-      };
-      set(pushSnapshot(freshDoc));
+      set(pushSnapshot(cmd.clearScreens(get().doc)));
     },
   };
 });

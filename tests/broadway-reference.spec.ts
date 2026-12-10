@@ -208,6 +208,14 @@ test.describe('Broadway reference captures', () => {
     // than relying on a positional crop within the editor.
     const prototaSurface = page.locator('[data-protota-render-surface="true"]');
     await expect(prototaSurface).toBeVisible();
+    // Documents open in Fit All Screens mode, which scales the surface by a
+    // CSS transform; boundingBox() and the screenshot would then be smaller
+    // than the native window. Reset to 100% and wait for the scale to settle.
+    await page.locator('body').press('Control+0');
+    await expect.poll(
+      async () => Math.round((await prototaSurface.boundingBox())?.width ?? 0),
+      { message: 'Protota surface must settle at 100% zoom' },
+    ).toBe(reference.width);
     const prototaBounds = await prototaSurface.boundingBox();
     expect(prototaBounds, 'Protota must expose a measurable render surface').not.toBeNull();
     expect(Math.round(prototaBounds!.width), 'Protota surface width must equal the native window').toBe(reference.width);

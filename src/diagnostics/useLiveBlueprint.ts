@@ -8,6 +8,7 @@
  */
 import { useEffect } from 'react';
 import { useMockupStore } from '../store/mockupStore';
+import { useDiagnosticsStore } from '../store/diagnosticsStore';
 import { buildScreenSources, mapLiveErrors } from './liveBlueprint';
 import {
   checkBlueprintSources,
@@ -19,9 +20,9 @@ const DEBOUNCE_MS = 250;
 
 export function useLiveBlueprint(): void {
   const doc = useMockupStore((state) => state.doc);
-  const diagnosticsEnabled = useMockupStore((state) => state.diagnosticsEnabled);
-  const liveBlueprintEnabled = useMockupStore((state) => state.liveBlueprintEnabled);
-  const setLiveBlueprintState = useMockupStore((state) => state.setLiveBlueprintState);
+  const diagnosticsEnabled = useDiagnosticsStore((state) => state.diagnosticsEnabled);
+  const liveBlueprintEnabled = useDiagnosticsStore((state) => state.liveBlueprintEnabled);
+  const setLiveBlueprintState = useDiagnosticsStore((state) => state.setLiveBlueprintState);
 
   useEffect(() => {
     if (!diagnosticsEnabled || !liveBlueprintEnabled) return;

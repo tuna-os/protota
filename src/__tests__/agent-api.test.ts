@@ -4,6 +4,7 @@ import { MockupBuilder, generateMockup } from '../utils/mockupBuilder';
 import { protota } from '../runtime/agentHandle';
 import { useMockupStore } from '../store/mockupStore';
 import { useEditorStore } from '../store/editorStore';
+import { useDiagnosticsStore } from '../store/diagnosticsStore';
 import { mockupToBlueprint, blueprintToNode } from '../utils/blueprint';
 
 // The live handle drives the real store, whose mutations persist to
@@ -287,7 +288,7 @@ describe('protota live handle (ADR 0001 Part 3 item 4)', () => {
     const docs: MockupDocument[] = [];
     onDocument(({ doc }) => docs.push(doc));
     protota.selection = ['a1'];              // editor state: silent
-    useMockupStore.getState().setTierFilter('warning', false); // silent
+    useDiagnosticsStore.getState().setTierFilter('warning', false); // silent
     useMockupStore.getState().updateNodeProps('a1', { title: 'X' });
     expect(docs).toHaveLength(1);
     expect(docs[0]).toBe(useMockupStore.getState().doc);

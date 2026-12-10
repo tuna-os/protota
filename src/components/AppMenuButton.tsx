@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { objectSelectSymbolic } from "@gjsify/adwaita-icons/actions";
 import { toDataUri } from "@gjsify/adwaita-icons/utils";
 import { useMockupStore } from "../store/mockupStore";
+import { useDiagnosticsStore } from "../store/diagnosticsStore";
 import { useEditorStore } from "../store/editorStore";
 import { usePreferencesStore } from "../store/preferencesStore";
 import { buildMenu, type AdwMenuItem, type AdwMenuModel, type AdwMenuNode } from "@gjsify/adwaita-web";
@@ -149,7 +150,7 @@ export const AppMenuButton: React.FC = () => {
   const setWindowButtons = usePreferencesStore((s) => s.setWindowButtons);
   const showFlows = useEditorStore((s) => s.showFlows);
   const toggleShowFlows = useEditorStore((s) => s.toggleShowFlows);
-  const diagnosticsEnabled = useMockupStore((s) => s.diagnosticsEnabled);
+  const diagnosticsEnabled = useDiagnosticsStore((s) => s.diagnosticsEnabled);
   const isMobile = useIsMobile();
 
   /** Latest id→action map, read by the once-registered activation listener. */

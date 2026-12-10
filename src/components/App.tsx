@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { isStarterDocument, persistDocumentSource, useMockupStore } from "../store/mockupStore";
+import { useDiagnosticsStore } from "../store/diagnosticsStore";
 import { useEditorStore } from "../store/editorStore";
 import { loadPanelState, savePanelState } from "../store/persistence";
 import { LayersPanel } from "./LayersPanel";
@@ -50,10 +51,10 @@ const exportPng = async () => {
 };
 
 const exportBlueprint = () => {
-  const { doc, runExportCheck } = useMockupStore.getState();
+  const { doc } = useMockupStore.getState();
   // Round-trip fidelity check (BLP-E001, design flow D): export proceeds,
   // but anything the importer cannot faithfully read back gets a card.
-  runExportCheck();
+  useDiagnosticsStore.getState().runExportCheck(doc);
   const xml = mockupToBlueprint(doc);
   // Blueprint is plain text, not XML.
   const blob = new Blob([xml], { type: "text/plain" });
@@ -79,9 +80,10 @@ export const App: React.FC = () => {
     cutNodes,
     pasteNodes,
     duplicateNodes,
-    toggleDiagnostics,
-    diagnosticsEnabled,
   } = useMockupStore();
+  const diagnosticsEnabled = useDiagnosticsStore((s) => s.diagnosticsEnabled);
+  const toggleDiagnostics = useCallback(
+    () => useDiagnosticsStore.getState().toggleDiagnostics(useMockupStore.getState().doc), []);
   const {
     setShowAddScreenModal,
     showAddScreenModal,

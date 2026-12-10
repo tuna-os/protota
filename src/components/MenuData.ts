@@ -1,4 +1,5 @@
 import { useMockupStore } from "../store/mockupStore";
+import { useDiagnosticsStore } from "../store/diagnosticsStore";
 import { filterDiagnostics } from "../diagnostics/engine";
 
 export interface MenuItem {
@@ -35,7 +36,7 @@ export function useMenus() {
     liveBlueprintDiagnostics,
     ignoredRules,
     ignoredInstances,
-  } = useMockupStore();
+  } = useDiagnosticsStore();
 
   // Badge counts ignore dismissed diagnostics but not the panel's tier chips,
   // so the number on the toggle always matches "what would I see with all
@@ -53,7 +54,7 @@ export function useMenus() {
       // Opening the report belongs with turning it on (design §5.3).
       window.dispatchEvent(new CustomEvent("protota:show-diagnostics"));
     }
-    toggleDiagnostics();
+    toggleDiagnostics(useMockupStore.getState().doc);
   };
 
   // App-menu entries (the hamburger's own items, desktop): full Adwaita

@@ -11,6 +11,7 @@ import {
   parentFlowOf, placementLayout, type ParentFlow,
 } from '../utils/nodeGeometry';
 import { headerBarControls, headerBarFallbackTitle } from '../utils/headerBarChrome';
+import { plainText } from '../utils/plainText';
 import { tabBarModel } from '../utils/tabBar';
 import { usePreview } from '../preview/PreviewContext';
 
@@ -327,11 +328,6 @@ function childSlot(parent: AdwNode, child: AdwNode, index: number): string | und
 function wrapperSlot(inherited: string | undefined, own: string | undefined): string | undefined {
   const slot = inherited ?? own;
   return slot === 'child' ? undefined : slot;
-}
-
-/** GTK label markup (Pango) is not renderable text; show the plain string. */
-function plainText(text: string): string {
-  return text.replace(/<[^>]+>/g, '');
 }
 
 // --- Interactive preview (prototype mode) -------------------------------

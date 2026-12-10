@@ -6,7 +6,14 @@ import type { MockupDocument } from '../types/mockup';
  * letters, digits, `.`, `_` and `-` survive.
  */
 function slug(title: string): string {
-  return title.toLowerCase().replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-.]+|-+$/g, '') || 'app';
+  const text = title.toLowerCase().replace(/[^\p{L}\p{N}._-]+/gu, '-');
+  // Leading `-` and `.` go, and trailing `-`. Two index walks: the pattern
+  // `/^[-.]+|-+$/g` read each run of `-` again from every `-` in it.
+  let start = 0;
+  while (start < text.length && (text[start] === '-' || text[start] === '.')) start++;
+  let end = text.length;
+  while (end > start && text[end - 1] === '-') end--;
+  return text.slice(start, end) || 'app';
 }
 
 /**

@@ -4,6 +4,7 @@
  * render mode (which loads in-memory only; docs/render-api.md).
  */
 import type { MockupDocument } from '../types/mockup';
+import { logEvent, startTimer } from '../observability/logger';
 import { blueprintBundleToDocument, type BlueprintSourceFile } from './blueprintImport';
 
 export interface PresetMeta {
@@ -48,6 +49,15 @@ export interface LoadedPreset {
  * fall back.
  */
 export async function loadPresetDocument(id: string): Promise<LoadedPreset> {
+  const timer = startTimer();
+  const loaded = await loadPresetDocumentUntimed(id);
+  // Catalog ids only: an arbitrary caller-supplied id would be unbounded.
+  const known = PRESET_CATALOG.some((candidate) => candidate.id === id);
+  logEvent('preset.load', { preset_name: known ? id : 'unknown', load_time_ms: timer.elapsed() });
+  return loaded;
+}
+
+async function loadPresetDocumentUntimed(id: string): Promise<LoadedPreset> {
   const base = import.meta.env.BASE_URL;
   const meta = PRESET_CATALOG.find((candidate) => candidate.id === id);
   if (meta?.sourcePackage) {

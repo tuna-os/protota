@@ -1,4 +1,5 @@
 import html2canvas from "html2canvas";
+import { logEvent, startTimer } from "../observability/logger";
 
 /**
  * Rasterise the rendered mockup surface only. Editor panels, labels, selection
@@ -6,6 +7,7 @@ import html2canvas from "html2canvas";
  * element and therefore cannot leak into an export.
  */
 export async function renderScreenToPng(scale = 2): Promise<Blob> {
+  const timer = startTimer();
   const surface = document.querySelector<HTMLElement>(
     '[data-protota-render-surface="true"]',
   );
@@ -18,7 +20,14 @@ export async function renderScreenToPng(scale = 2): Promise<Blob> {
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
+      if (blob) {
+        logEvent("screenshot.capture", {
+          width: canvas.width,
+          height: canvas.height,
+          duration_ms: timer.elapsed(),
+        });
+        resolve(blob);
+      }
       else reject(new Error("Unable to encode rendered screen as PNG"));
     }, "image/png");
   });

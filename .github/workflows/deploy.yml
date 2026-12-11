@@ -165,7 +165,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment-retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -186,4 +186,14 @@ jobs:
           path: dist
 
       - id: deployment
+        uses: actions/deploy-pages@v5.0.1
+        continue-on-error: true
+
+      # deploy-pages can look up the artifact before it is visible (#615).
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5.0.1
